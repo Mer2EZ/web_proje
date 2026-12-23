@@ -25,7 +25,7 @@ ayarlar = get_ayarlar()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ayarlar.cors_izinli_kokenler,
+    allow_origins=ayarlar.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

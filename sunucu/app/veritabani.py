@@ -6,7 +6,6 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.ayarlar import get_ayarlar
 
-
 def sqlite_yazma_kilidi_uygula(engine_nesnesi: Engine) -> None:
     @event.listens_for(engine_nesnesi, "connect")
     def _pysqlite_otomatik_baslatmayi_kapat(dbapi_baglanti, _kayit):
