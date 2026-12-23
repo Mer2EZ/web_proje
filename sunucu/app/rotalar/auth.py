@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.bagimliliklar import kutuphaneci_gerekli
 from app.gunluk import logger
 from app.guvenlik import sifre_dogrula, sifre_ozetle, token_uret
 from app.hiz_siniri import hiz_sinirlayici
@@ -14,6 +15,16 @@ from app.orm_modeller import KullaniciDB
 from app.veritabani import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.get("/kullanicilar", response_model=list[Kullanici])
+def kullanici_liste(
+    _kutuphaneci: KullaniciDB = Depends(kutuphaneci_gerekli),
+    db: Session = Depends(get_db),
+) -> list[Kullanici]:
+    stmt = select(KullaniciDB).order_by(KullaniciDB.id)
+    kullanicilar = db.execute(stmt).scalars().all()
+    return [Kullanici.model_validate(k, from_attributes=True) for k in kullanicilar]
 
 
 @router.post("/kayit", response_model=Kullanici, status_code=201)
