@@ -14,6 +14,7 @@ def _kitap_ve_nusha(client, kutuphaneci_token, isbn="9780000000101", barkod="BRK
             "kategori": "Roman",
             "yayinYili": 2020,
             "isbn": isbn,
+            "rafKodu": "Y-101",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
@@ -39,16 +40,17 @@ def test_uye_ile_kitap_olusturma_403_tokensiz_401(client, uye_token):
         "kategori": "Roman",
         "yayinYili": 2020,
         "isbn": "9780000000102",
+        "rafKodu": "Y-102",
     }
     assert client.post("/kitaplar", json=veri, headers=_yetkili_baslik(uye_token)).status_code == 403
     assert client.post("/kitaplar", json=veri).status_code == 401
 
 
-def test_baskasinin_rezervasyonunu_iptal_403(client, kutuphaneci_token, uye_token):
+def test_baskasinin_rezervasyonunu_iptal_403(client, kutuphaneci_token, kutuphaneci_id, uye_token):
     kitap, nusha = _kitap_ve_nusha(client, kutuphaneci_token)
     client.post(
         "/oduncler",
-        json={"nushaId": nusha["id"]},
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
         headers=_yetkili_baslik(kutuphaneci_token),
     )
     rez = client.post(
@@ -63,11 +65,11 @@ def test_baskasinin_rezervasyonunu_iptal_403(client, kutuphaneci_token, uye_toke
     assert iptal.status_code == 403
 
 
-def test_kendi_rezervasyonunu_iptal_204(client, kutuphaneci_token, uye_token):
+def test_kendi_rezervasyonunu_iptal_204(client, kutuphaneci_token, kutuphaneci_id, uye_token):
     kitap, nusha = _kitap_ve_nusha(client, kutuphaneci_token, isbn="9780000000103", barkod="BRK-Y2")
     client.post(
         "/oduncler",
-        json={"nushaId": nusha["id"]},
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
         headers=_yetkili_baslik(kutuphaneci_token),
     )
     rez = client.post(
@@ -82,12 +84,12 @@ def test_kendi_rezervasyonunu_iptal_204(client, kutuphaneci_token, uye_token):
     assert iptal.status_code == 204
 
 
-def test_odunclerim_filtre_ve_tum_oduncler_yetki(client, kutuphaneci_token, uye_token):
+def test_odunclerim_filtre_ve_tum_oduncler_yetki(client, kutuphaneci_token, kutuphaneci_id, uye_token, uye_id):
     _, n1 = _kitap_ve_nusha(client, kutuphaneci_token, isbn="9780000000104", barkod="BRK-Y3")
     _, n2 = _kitap_ve_nusha(client, kutuphaneci_token, isbn="9780000000105", barkod="BRK-Y4")
 
-    client.post("/oduncler", json={"nushaId": n1["id"]}, headers=_yetkili_baslik(uye_token))
-    client.post("/oduncler", json={"nushaId": n2["id"]}, headers=_yetkili_baslik(kutuphaneci_token))
+    client.post("/oduncler", json={"nushaId": n1["id"], "kullaniciId": uye_id}, headers=_yetkili_baslik(kutuphaneci_token))
+    client.post("/oduncler", json={"nushaId": n2["id"], "kullaniciId": kutuphaneci_id}, headers=_yetkili_baslik(kutuphaneci_token))
 
     assert len(client.get("/oduncler/benim", headers=_yetkili_baslik(uye_token)).json()) == 1
     assert len(client.get("/oduncler", headers=_yetkili_baslik(kutuphaneci_token)).json()) == 2

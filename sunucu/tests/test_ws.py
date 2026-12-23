@@ -17,6 +17,7 @@ def _kitap_ve_nusha(client, kutuphaneci_token):
             "kategori": "Roman",
             "yayinYili": 2026,
             "isbn": "9780000000201",
+            "rafKodu": "W-101",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
@@ -28,7 +29,7 @@ def _kitap_ve_nusha(client, kutuphaneci_token):
     return kitap, nusha
 
 
-def test_nusha_guncelleme_yayinlanir(client, kutuphaneci_token, uye_token):
+def test_nusha_guncelleme_yayinlanir(client, kutuphaneci_token, uye_token, uye_id):
     kitap, nusha = _kitap_ve_nusha(client, kutuphaneci_token)
 
     with client.websocket_connect(f"/ws/kitaplar/{kitap['id']}") as ws:
@@ -36,8 +37,8 @@ def test_nusha_guncelleme_yayinlanir(client, kutuphaneci_token, uye_token):
 
         cevap = client.post(
             "/oduncler",
-            json={"nushaId": nusha["id"]},
-            headers=_yetkili_baslik(uye_token),
+            json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+            headers=_yetkili_baslik(kutuphaneci_token),
         )
         assert cevap.status_code == 201
         mesaj = ws.receive_json()
@@ -45,7 +46,7 @@ def test_nusha_guncelleme_yayinlanir(client, kutuphaneci_token, uye_token):
     assert mesaj == {
         "tip": "nusha_guncellendi",
         "nushaId": nusha["id"],
-        "durum": "odunc",
+        "durum": "oduncte",
     }
 
 

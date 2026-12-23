@@ -1,9 +1,14 @@
-﻿from fastapi import APIRouter, Depends, HTTPException
+﻿from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy.orm import Session
 
+from app.ayarlar import get_ayarlar
 from app.bagimliliklar import get_servis, kutuphaneci_gerekli, mevcut_kullanici
+from app.bildirim import odunc_bildirimi_yaz
 from app.depo import KutuphaneServisi
 from app.modeller import BarkodOduncGirdi, OduncCikti, OduncGirdi
-from app.orm_modeller import KullaniciDB
+from app.orm_modeller import KullaniciDB, NushaDB
+from app.veritabani import get_db
+from app.ws.yonetici import yonetici
 
 router = APIRouter(prefix="/oduncler", tags=["oduncler"])
 
@@ -26,21 +31,55 @@ def odunc_liste(
 
 
 @router.post("", response_model=OduncCikti, status_code=201)
-def odunc_ver(
+async def odunc_ver(
     veri: OduncGirdi,
+    background_tasks: BackgroundTasks,
     _: KullaniciDB = Depends(kutuphaneci_gerekli),
     servis: KutuphaneServisi = Depends(get_servis),
+    db: Session = Depends(get_db),
 ) -> OduncCikti:
-    return servis.odunc_ver(veri)
+    odunc = servis.odunc_ver(veri)
+    ayarlar = get_ayarlar()
+    background_tasks.add_task(
+        odunc_bildirimi_yaz,
+        ayarlar.bildirim_klasoru,
+        odunc.id,
+        odunc.kullanici_id,
+        odunc.nusha_id,
+    )
+    nusha = db.get(NushaDB, odunc.nusha_id)
+    if nusha is not None:
+        await yonetici.yayinla(
+            nusha.kitap_id,
+            {"tip": "nusha_guncellendi", "nushaId": odunc.nusha_id, "durum": "oduncte"},
+        )
+    return odunc
 
 
 @router.post("/barkod", response_model=OduncCikti, status_code=201)
-def barkod_ile_odunc_ver(
+async def barkod_ile_odunc_ver(
     veri: BarkodOduncGirdi,
+    background_tasks: BackgroundTasks,
     _: KullaniciDB = Depends(kutuphaneci_gerekli),
     servis: KutuphaneServisi = Depends(get_servis),
+    db: Session = Depends(get_db),
 ) -> OduncCikti:
-    return servis.odunc_ver_barkodla(veri.barkod, veri.kullanici_id)
+    odunc = servis.odunc_ver_barkodla(veri.barkod, veri.kullanici_id)
+    ayarlar = get_ayarlar()
+    background_tasks.add_task(
+        odunc_bildirimi_yaz,
+        ayarlar.bildirim_klasoru,
+        odunc.id,
+        odunc.kullanici_id,
+        odunc.nusha_id,
+    )
+    nusha = db.get(NushaDB, odunc.nusha_id)
+    if nusha is not None:
+        await yonetici.yayinla(
+            nusha.kitap_id,
+            {"tip": "nusha_guncellendi", "nushaId": odunc.nusha_id, "durum": "oduncte"},
+        )
+    return odunc
 
 
 @router.get("/{odunc_id}", response_model=OduncCikti)
@@ -58,9 +97,17 @@ def odunc_detay(
 
 
 @router.post("/{odunc_id}/iade", response_model=OduncCikti)
-def odunc_iade_al(
+async def odunc_iade_al(
     odunc_id: int,
     _: KullaniciDB = Depends(kutuphaneci_gerekli),
     servis: KutuphaneServisi = Depends(get_servis),
+    db: Session = Depends(get_db),
 ) -> OduncCikti:
-    return servis.iade_al(odunc_id)
+    odunc = servis.iade_al(odunc_id)
+    nusha = db.get(NushaDB, odunc.nusha_id)
+    if nusha is not None:
+        await yonetici.yayinla(
+            nusha.kitap_id,
+            {"tip": "nusha_guncellendi", "nushaId": odunc.nusha_id, "durum": "rafta"},
+        )
+    return odunc

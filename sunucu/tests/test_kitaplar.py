@@ -12,6 +12,7 @@ def _kitap_olustur(client, kutuphaneci_token, **ek_alanlar):
         "kategori": "Roman",
         "yayinYili": 1866,
         "isbn": "9789750719387",
+        "rafKodu": "A-101",
     }
     veri.update(ek_alanlar)
     return client.post(
@@ -57,6 +58,7 @@ def test_kitap_guncelle_sil(client, kutuphaneci_token):
             "kategori": "Roman",
             "yayinYili": 1867,
             "isbn": "9789750719387",
+            "rafKodu": "A-101",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     )
@@ -89,7 +91,7 @@ def test_kitap_sayfalama(client, kutuphaneci_token):
     assert len(client.get("/kitaplar").json()) == 3
 
 
-def test_kitap_sil_aktif_odunc_409(client, kutuphaneci_token, uye_token):
+def test_kitap_sil_aktif_odunc_409(client, kutuphaneci_token, uye_id):
     kitap_id = _kitap_olustur(client, kutuphaneci_token).json()["id"]
     nusha = client.post(
         f"/kitaplar/{kitap_id}/nushalar",
@@ -98,8 +100,8 @@ def test_kitap_sil_aktif_odunc_409(client, kutuphaneci_token, uye_token):
     ).json()
     client.post(
         "/oduncler",
-        json={"nushaId": nusha["id"]},
-        headers=_yetkili_baslik(uye_token),
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
     )
 
     silme = client.delete(

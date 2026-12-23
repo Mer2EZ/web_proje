@@ -3,23 +3,14 @@
 import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.depo import KutuphaneServisi
 from app.guvenlik import token_dogrula
 from app.orm_modeller import KullaniciDB
-from app.veritabani import SessionLocal
+from app.veritabani import get_db
 
 oauth2_semasi = OAuth2PasswordBearer(tokenUrl="/auth/token")
-
-
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 def get_servis(db: Session = Depends(get_db)) -> KutuphaneServisi:
@@ -32,17 +23,11 @@ def mevcut_kullanici(
 ) -> KullaniciDB:
     try:
         yuk = token_dogrula(token)
-        kullanici_adi = yuk.get("sub")
-        if not isinstance(kullanici_adi, str):
-            raise HTTPException(status_code=401, detail="Geçersiz token")
-    except jwt.InvalidTokenError:
+        kullanici_id = int(yuk.get("sub", ""))
+    except (jwt.InvalidTokenError, ValueError, TypeError):
         raise HTTPException(status_code=401, detail="Geçersiz veya süresi dolmuş token") from None
 
-    kullanici = (
-        db.execute(select(KullaniciDB).where(KullaniciDB.kullanici_adi == kullanici_adi))
-        .scalars()
-        .first()
-    )
+    kullanici = db.get(KullaniciDB, kullanici_id)
     if kullanici is None:
         raise HTTPException(status_code=401, detail="Kullanıcı bulunamadı")
     return kullanici

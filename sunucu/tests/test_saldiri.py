@@ -5,7 +5,7 @@ def _yetkili_baslik(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_idor_baskasinin_oduncu_403(client, kutuphaneci_token, uye_token):
+def test_idor_baskasinin_oduncu_403(client, kutuphaneci_token, uye_id):
     kitap = client.post(
         "/kitaplar",
         json={
@@ -14,6 +14,7 @@ def test_idor_baskasinin_oduncu_403(client, kutuphaneci_token, uye_token):
             "kategori": "Roman",
             "yayinYili": 2026,
             "isbn": "9780000000401",
+            "rafKodu": "I-101",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
@@ -24,8 +25,8 @@ def test_idor_baskasinin_oduncu_403(client, kutuphaneci_token, uye_token):
     ).json()
     odunc = client.post(
         "/oduncler",
-        json={"nushaId": nusha["id"]},
-        headers=_yetkili_baslik(uye_token),
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
 
     client.post(
@@ -58,6 +59,7 @@ def test_xss_payload_duz_saklanir_ve_doner(client, kutuphaneci_token):
             "kategori": "Roman",
             "yayinYili": 2026,
             "isbn": "9780000000402",
+            "rafKodu": "I-102",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     )
@@ -77,6 +79,7 @@ def test_sqli_payload_veri_sizdirmaz(client, kutuphaneci_token):
                 "kategori": kategori,
                 "yayinYili": 2026,
                 "isbn": f"978000000041{i}",
+                "rafKodu": f"I-11{i}",
             },
             headers=_yetkili_baslik(kutuphaneci_token),
         )

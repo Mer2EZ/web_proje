@@ -19,6 +19,7 @@ class Ayarlar(BaseSettings):
     hiz_siniri_max_deneme: int = 5
     hiz_siniri_pencere_saniye: int = 60
     veritabani_yolu: str = "kutuphane.db"
+    bildirim_klasoru: str = "bildirimler"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -31,3 +32,4 @@ class Ayarlar(BaseSettings):
 @lru_cache
 def get_ayarlar() -> Ayarlar:
     return Ayarlar()
+

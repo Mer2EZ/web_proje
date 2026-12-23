@@ -63,7 +63,7 @@ def test_log_hassas_veri_icermez(client, caplog):
 
 
 def test_odunc_olusturma_arka_plan_bildirim(
-    client, kutuphaneci_token, uye_token, tmp_path, monkeypatch
+    client, kutuphaneci_token, uye_id, tmp_path, monkeypatch
 ):
     class _GeciciAyarlar:
         bildirim_klasoru = str(tmp_path)
@@ -78,6 +78,7 @@ def test_odunc_olusturma_arka_plan_bildirim(
             "kategori": "Roman",
             "yayinYili": 2026,
             "isbn": "9780000000301",
+            "rafKodu": "B-301",
         },
         headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
@@ -89,8 +90,8 @@ def test_odunc_olusturma_arka_plan_bildirim(
 
     cevap = client.post(
         "/oduncler",
-        json={"nushaId": nusha["id"]},
-        headers=_yetkili_baslik(uye_token),
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
     )
     assert cevap.status_code == 201
     odunc_id = cevap.json()["id"]

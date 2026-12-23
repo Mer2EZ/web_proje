@@ -13,15 +13,19 @@ from app.guvenlik import sifre_ozetle, token_uret
 from app.hiz_siniri import hiz_siniri_deposu
 from app.main import app
 from app.orm_modeller import KullaniciDB
-from app.veritabani import Base, get_db, sqlite_yazma_kilidi_uygula
+from app.veritabani import Base, engine as uretim_engine, get_db, sqlite_yazma_kilidi_uygula
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _uretim_veritabani_dosyasini_temizle():
     yield
+    uretim_engine.dispose()
     db_yolu = Path("kutuphane.db")
     if db_yolu.exists():
-        db_yolu.unlink()
+        try:
+            db_yolu.unlink()
+        except PermissionError:
+            pass
 
 
 @pytest.fixture(autouse=True)
@@ -41,6 +45,7 @@ def test_db_session_fabrikasi():
     session_fabrikasi = sessionmaker(bind=engine)
     yield session_fabrikasi
     Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 @pytest.fixture
@@ -84,6 +89,18 @@ def _tohum_kullanicilar(test_db_session_fabrikasi):
         return kutuphaneci, uye
     finally:
         db.close()
+
+
+@pytest.fixture
+def kutuphaneci_id(_tohum_kullanicilar):
+    kutuphaneci, _ = _tohum_kullanicilar
+    return kutuphaneci.id
+
+
+@pytest.fixture
+def uye_id(_tohum_kullanicilar):
+    _, uye = _tohum_kullanicilar
+    return uye.id
 
 
 @pytest.fixture

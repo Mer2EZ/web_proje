@@ -34,7 +34,7 @@ def gunlukleyiciyi_kur() -> logging.Logger:
         isleyici.setFormatter(JSONFormatter())
         logger.addHandler(isleyici)
         logger.setLevel(logging.INFO)
-        logger.propagate = False
+        logger.propagate = True
     return logger
 
 
@@ -67,3 +67,4 @@ class IstekGunlukMiddleware(BaseHTTPMiddleware):
             logger.info("istek tamamlandi", extra=alanlar)
 
         return cevap
+

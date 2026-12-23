@@ -57,8 +57,9 @@ def test_esz_zamanli_odunc_threading(tmp_path):
             db.commit()
             db.refresh(uye_1)
             db.refresh(kutuphaneci)
-            token_1 = token_uret(uye_1)
-            token_2 = token_uret(kutuphaneci)
+            uye_1_id = uye_1.id
+            kutuphaneci_id = kutuphaneci.id
+            kutuphaneci_token = token_uret(kutuphaneci)
             db.close()
 
             kitap = istemci.post(
@@ -69,26 +70,28 @@ def test_esz_zamanli_odunc_threading(tmp_path):
                     "kategori": "Test",
                     "yayinYili": 2026,
                     "isbn": "9780000000999",
+                    "rafKodu": "T-001",
                 },
-                headers=_yetkili_baslik(token_2),
+                headers=_yetkili_baslik(kutuphaneci_token),
             ).json()
             nusha = istemci.post(
                 f"/kitaplar/{kitap['id']}/nushalar",
                 json={"barkod": "BRK-RACE"},
-                headers=_yetkili_baslik(token_2),
+                headers=_yetkili_baslik(kutuphaneci_token),
             ).json()
 
-            def odunc_al(token: str):
+            def odunc_al(k_id: int):
                 return istemci.post(
                     "/oduncler",
-                    json={"nushaId": nusha["id"]},
-                    headers=_yetkili_baslik(token),
+                    json={"nushaId": nusha["id"], "kullaniciId": k_id},
+                    headers=_yetkili_baslik(kutuphaneci_token),
                 )
 
             with ThreadPoolExecutor(max_workers=2) as havuz:
-                c1 = havuz.submit(odunc_al, token_1).result()
-                c2 = havuz.submit(odunc_al, token_2).result()
+                c1 = havuz.submit(odunc_al, uye_1_id).result()
+                c2 = havuz.submit(odunc_al, kutuphaneci_id).result()
     finally:
         app.dependency_overrides.pop(get_db, None)
+        engine.dispose()
 
     assert sorted([c1.status_code, c2.status_code]) == [201, 409]
