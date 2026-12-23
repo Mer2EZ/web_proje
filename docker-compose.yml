@@ -1,0 +1,30 @@
+services:
+  sunucu:
+    build: ./sunucu
+    env_file:
+      - ./sunucu/.env
+    environment:
+      SECRET_KEY: `${SECRET_KEY}
+      CORS_ORIGINS: `${CORS_ORIGINS}
+      VERITABANI_YOLU: /uygulama/veri/kutuphane.db
+    volumes:
+      - veri:/uygulama/veri
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  istemci:
+    build: ./istemci
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      sunucu:
+        condition: service_healthy
+
+volumes:
+  veri:
