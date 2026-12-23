@@ -1,4 +1,5 @@
 ﻿from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ayarlar import get_ayarlar
@@ -6,11 +7,24 @@ from app.bagimliliklar import get_servis, kutuphaneci_gerekli, mevcut_kullanici
 from app.bildirim import odunc_bildirimi_yaz
 from app.depo import KutuphaneServisi
 from app.modeller import BarkodOduncGirdi, OduncCikti, OduncGirdi
-from app.orm_modeller import KullaniciDB, NushaDB
+from app.orm_modeller import KullaniciDB, NushaDB, RezervasyonDB
 from app.veritabani import get_db
 from app.ws.yonetici import yonetici
 
 router = APIRouter(prefix="/oduncler", tags=["oduncler"])
+
+
+def _rezervasyonu_tamamla(db: Session, kullanici_id: int, kitap_id: int) -> None:
+    stmt = select(RezervasyonDB).where(
+        RezervasyonDB.kullanici_id == kullanici_id,
+        RezervasyonDB.kitap_id == kitap_id,
+        RezervasyonDB.durum == "bekliyor",
+    )
+    rezervasyonlar = db.execute(stmt).scalars().all()
+    for rez in rezervasyonlar:
+        rez.durum = "tamamlandi"
+    if rezervasyonlar:
+        db.commit()
 
 
 # Sabit yol (/benim) mutlaka parametreli yoldan (/{odunc_id}) ÖNCE tanımlanmalı
@@ -49,6 +63,7 @@ async def odunc_ver(
     )
     nusha = db.get(NushaDB, odunc.nusha_id)
     if nusha is not None:
+        _rezervasyonu_tamamla(db, odunc.kullanici_id, nusha.kitap_id)
         await yonetici.yayinla(
             nusha.kitap_id,
             {"tip": "nusha_guncellendi", "nushaId": odunc.nusha_id, "durum": "oduncte"},
@@ -75,6 +90,7 @@ async def barkod_ile_odunc_ver(
     )
     nusha = db.get(NushaDB, odunc.nusha_id)
     if nusha is not None:
+        _rezervasyonu_tamamla(db, odunc.kullanici_id, nusha.kitap_id)
         await yonetici.yayinla(
             nusha.kitap_id,
             {"tip": "nusha_guncellendi", "nushaId": odunc.nusha_id, "durum": "oduncte"},

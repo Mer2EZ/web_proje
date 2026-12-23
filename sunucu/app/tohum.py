@@ -1,9 +1,9 @@
-﻿from datetime import datetime
+﻿from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
 from app.guvenlik import sifre_ozetle
-from app.orm_modeller import KitapDB, KullaniciDB, NushaDB
+from app.orm_modeller import KitapDB, KullaniciDB, NushaDB, OduncDB
 from app.veritabani import Base, SessionLocal, engine
 
 
@@ -14,23 +14,24 @@ def ornek_veri_yukle() -> None:
             print("Veritabanında kayıt zaten var, tohumlama atlandı.")
             return
 
-        simdi = datetime.now().isoformat()
-        db.add_all([
-            KullaniciDB(
-                kullanici_adi="kutuphaneci",
-                eposta="kutuphaneci@ktu.edu.tr",
-                sifre_ozeti=sifre_ozetle("kutuphaneci123"),
-                rol="kutuphaneci",
-                olusturma_zamani=simdi,
-            ),
-            KullaniciDB(
-                kullanici_adi="uye1",
-                eposta="uye1@ktu.edu.tr",
-                sifre_ozeti=sifre_ozetle("uye12345"),
-                rol="uye",
-                olusturma_zamani=simdi,
-            ),
-        ])
+        simdi = datetime.now()
+        simdi_iso = simdi.isoformat()
+
+        kutuphaneci = KullaniciDB(
+            kullanici_adi="kutuphaneci",
+            eposta="kutuphaneci@ktu.edu.tr",
+            sifre_ozeti=sifre_ozetle("kutuphaneci123"),
+            rol="kutuphaneci",
+            olusturma_zamani=simdi_iso,
+        )
+        uye1 = KullaniciDB(
+            kullanici_adi="uye1",
+            eposta="uye1@ktu.edu.tr",
+            sifre_ozeti=sifre_ozetle("uye12345"),
+            rol="uye",
+            olusturma_zamani=simdi_iso,
+        )
+        db.add_all([kutuphaneci, uye1])
 
         k1 = KitapDB(
             baslik="Kürk Mantolu Madonna",
@@ -59,15 +60,28 @@ def ornek_veri_yukle() -> None:
         db.add_all([k1, k2, k3])
         db.flush()
 
+        n_gecikmis = NushaDB(kitap_id=k2.id, barkod="KTP-2001", durum="oduncte")
         db.add_all([
             NushaDB(kitap_id=k1.id, barkod="KTP-1001", durum="rafta"),
             NushaDB(kitap_id=k1.id, barkod="KTP-1002", durum="rafta"),
-            NushaDB(kitap_id=k2.id, barkod="KTP-2001", durum="rafta"),
+            n_gecikmis,
             NushaDB(kitap_id=k3.id, barkod="KTP-3001", durum="rafta"),
             NushaDB(kitap_id=k3.id, barkod="KTP-3002", durum="rafta"),
         ])
+        db.flush()
+
+        db.add(
+            OduncDB(
+                nusha_id=n_gecikmis.id,
+                kullanici_id=uye1.id,
+                alis_tarihi=(simdi - timedelta(days=20)).isoformat(),
+                son_iade_tarihi=(simdi - timedelta(days=6)).isoformat(),
+                iade_tarihi=None,
+                durum="aktif",
+            )
+        )
         db.commit()
-        print("Örnek kullanıcılar, kitaplar ve nüshalar eklendi.")
+        print("Örnek kullanıcılar, kitaplar, nüshalar ve gecikmiş ödünç eklendi.")
     finally:
         db.close()
 

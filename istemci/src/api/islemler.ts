@@ -74,3 +74,14 @@ export function nushaEkle(token: string, kitapId: number, barkod: string) {
 export function kullanicilariGetir(token: string, signal?: AbortSignal) {
   return apiIstek<Kullanici[]>("/auth/kullanicilar", { signal }, token);
 }
+
+export function barkodIleOduncVer(
+  token: string,
+  veri: { barkod: string; kullaniciId: number },
+) {
+  return apiIstek<Odunc>(
+    "/oduncler/barkod",
+    { method: "POST", body: JSON.stringify(veri) },
+    token,
+  );
+}

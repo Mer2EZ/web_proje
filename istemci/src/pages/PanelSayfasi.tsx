@@ -1,6 +1,7 @@
 ﻿import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import {
+  barkodIleOduncVer,
   benimOdunclerim,
   benimRezervasyonlarim,
   iadeAl,
@@ -8,7 +9,6 @@ import {
   kullanicilariGetir,
   nushaEkle,
   nushalariGetir,
-  oduncVer,
   rezervasyonIptalEt,
   tumOduncleriGetir,
   tumRezervasyonlariGetir,
@@ -18,16 +18,25 @@ import { useAuth } from "../auth/AuthContext";
 import { useYukle } from "../hooks/useYukle";
 import type { Kitap, Kullanici, Nusha, Odunc, Rezervasyon } from "../types";
 
+function gecikmisMi(odunc: Odunc): boolean {
+  return (
+    odunc.durum === "aktif" &&
+    new Date(odunc.sonIadeTarihi) < new Date()
+  );
+}
+
 export function PanelSayfasi() {
   const { kullanici } = useAuth();
   const [yenileSayac, setYenileSayac] = useState(0);
   const [mesaj, setMesaj] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
-  // Kütüphaneci ödünç ver formu
-  const [seciliKitapId, setSeciliKitapId] = useState("");
-  const [nushaId, setNushaId] = useState("");
-  const [hedefKullaniciId, setHedefKullaniciId] = useState("");
+  // Kütüphaneci barkod ile ödünç ver formu
+  const [oduncBarkod, setOduncBarkod] = useState("");
+  const [barkodUyeId, setBarkodUyeId] = useState("");
+
+  // Kütüphaneci kitap nüsha detay seçimi
+  const [detayKitapId, setDetayKitapId] = useState<number | null>(null);
 
   // Kütüphaneci nüsha ekle formu
   const [nushaKitapId, setNushaKitapId] = useState("");
@@ -79,11 +88,10 @@ export function PanelSayfasi() {
 
   const nushaDurum = useYukle<Nusha[]>(
     (signal) => {
-      const id = Number(seciliKitapId);
-      if (!id) return Promise.resolve([]);
-      return nushalariGetir(id, signal);
+      if (!detayKitapId) return Promise.resolve([]);
+      return nushalariGetir(detayKitapId, signal);
     },
-    [seciliKitapId, yenileSayac],
+    [detayKitapId, yenileSayac],
   );
 
   if (!kullanici) {
@@ -94,6 +102,13 @@ export function PanelSayfasi() {
   if (kitapDurum.durum === "hazir") {
     for (const kitap of kitapDurum.veri) {
       kitapAdlari.set(kitap.id, kitap.baslik);
+    }
+  }
+
+  const kitapRafta = new Map<number, number>();
+  if (kitapDurum.durum === "hazir") {
+    for (const kitap of kitapDurum.veri) {
+      kitapRafta.set(kitap.id, kitap.raftaNusha);
     }
   }
 
@@ -130,21 +145,22 @@ export function PanelSayfasi() {
     }
   }
 
-  async function oduncVerGonder(e: FormEvent) {
+  async function barkodOduncGonder(e: FormEvent) {
     e.preventDefault();
     if (!kullanici) return;
     setHata(null);
     setMesaj(null);
     try {
-      const sonuc = await oduncVer(kullanici.token, {
-        nushaId: Number(nushaId),
-        kullaniciId: Number(hedefKullaniciId),
+      const sonuc = await barkodIleOduncVer(kullanici.token, {
+        barkod: oduncBarkod.trim(),
+        kullaniciId: Number(barkodUyeId),
       });
-      setMesaj(`Ödünç #${sonuc.id} oluşturuldu.`);
-      setNushaId("");
+      setMesaj(`Barkod ile ödünç #${sonuc.id} oluşturuldu.`);
+      setOduncBarkod("");
+      setBarkodUyeId("");
       setYenileSayac((s) => s + 1);
     } catch (err) {
-      setHata(err instanceof Error ? err.message : "Ödünç verilemedi.");
+      setHata(err instanceof Error ? err.message : "Barkod ile ödünç verilemedi.");
     }
   }
 
@@ -157,7 +173,7 @@ export function PanelSayfasi() {
       const sonuc = await nushaEkle(kullanici.token, Number(nushaKitapId), barkod);
       setMesaj(`Nüsha #${sonuc.id} (${sonuc.barkod}) eklendi.`);
       setBarkod("");
-      setSeciliKitapId(nushaKitapId);
+      setDetayKitapId(Number(nushaKitapId));
       setYenileSayac((s) => s + 1);
     } catch (err) {
       setHata(err instanceof Error ? err.message : "Nüsha eklenemedi.");
@@ -184,7 +200,7 @@ export function PanelSayfasi() {
       setIsbn("");
       setRafKodu("");
       setNushaKitapId(String(sonuc.id));
-      setSeciliKitapId(String(sonuc.id));
+      setDetayKitapId(sonuc.id);
       setYenileSayac((s) => s + 1);
     } catch (err) {
       setHata(err instanceof Error ? err.message : "Kitap eklenemedi.");
@@ -203,64 +219,29 @@ export function PanelSayfasi() {
 
       {kutuphaneciMi && (
         <section className="panel-izgara">
-          <form className="kart form" onSubmit={oduncVerGonder}>
-            <h2>Ödünç Ver</h2>
+          <form className="kart form" onSubmit={barkodOduncGonder}>
+            <h2>Barkod ile Ödünç Ver</h2>
             <label>
-              Kitap Seç
-              <select
-                value={seciliKitapId}
-                onChange={(e) => {
-                  setSeciliKitapId(e.target.value);
-                  setNushaId("");
-                }}
-              >
-                <option value="">-- Kitap seçin --</option>
-                {kitapDurum.durum === "hazir" &&
-                  kitapDurum.veri.map((kitap) => (
-                    <option key={kitap.id} value={String(kitap.id)}>
-                      #{kitap.id} {kitap.baslik} ({kitap.raftaNusha}/{kitap.toplamNusha})
-                    </option>
-                  ))}
-              </select>
-            </label>
-
-            <label>
-              Nüsha Seç
-              <select
+              Barkod
+              <input
                 required
-                value={nushaId}
-                onChange={(e) => setNushaId(e.target.value)}
-                disabled={!seciliKitapId}
-              >
-                <option value="">-- Nüsha seçin --</option>
-                {nushaDurum.durum === "hazir" &&
-                  nushaDurum.veri.map((n) => (
-                    <option key={n.id} value={String(n.id)}>
-                      ID #{n.id} · {n.barkod} ({n.durum})
-                    </option>
-                  ))}
-              </select>
+                placeholder="ör. BRK-1001"
+                value={oduncBarkod}
+                onChange={(e) => setOduncBarkod(e.target.value)}
+              />
             </label>
-
             <label>
-              Üye Seç
-              <select
+              Üye Numarası (Kullanıcı ID)
+              <input
                 required
-                value={hedefKullaniciId}
-                onChange={(e) => setHedefKullaniciId(e.target.value)}
-              >
-                <option value="">-- Kullanıcı seçin --</option>
-                {kullaniciDurum.durum === "hazir" &&
-                  kullaniciDurum.veri.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      ID #{u.id} · {u.kullaniciAdi} ({u.rol})
-                    </option>
-                  ))}
-              </select>
+                type="number"
+                min={1}
+                value={barkodUyeId}
+                onChange={(e) => setBarkodUyeId(e.target.value)}
+              />
             </label>
-
             <button type="submit" className="ana-btn">
-              Ödünç Ver
+              Barkod ile Ver
             </button>
           </form>
 
@@ -357,6 +338,99 @@ export function PanelSayfasi() {
 
       {kutuphaneciMi && (
         <section className="kart tablo-kapsayici bolum">
+          <h2>Tüm Kitaplar</h2>
+          {kitapDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
+          {kitapDurum.durum === "hata" && (
+            <p className="durum hata">{kitapDurum.mesaj}</p>
+          )}
+          {kitapDurum.durum === "hazir" && kitapDurum.veri.length === 0 && (
+            <p>Kayıtlı kitap yok.</p>
+          )}
+          {kitapDurum.durum === "hazir" && kitapDurum.veri.length > 0 && (
+            <table className="tablo">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Başlık</th>
+                  <th>Yazar</th>
+                  <th>ISBN</th>
+                  <th>Yıl</th>
+                  <th>Kategori</th>
+                  <th>Raf Kodu</th>
+                  <th>Müsait / Toplam</th>
+                  <th>Nüshalar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kitapDurum.veri.map((kitap) => (
+                  <tr key={kitap.id}>
+                    <td>{kitap.id}</td>
+                    <td>{kitap.baslik}</td>
+                    <td>{kitap.yazar}</td>
+                    <td>{kitap.isbn}</td>
+                    <td>{kitap.yayinYili}</td>
+                    <td>{kitap.kategori}</td>
+                    <td>{kitap.rafKodu}</td>
+                    <td>
+                      {kitap.raftaNusha} / {kitap.toplamNusha}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDetayKitapId(
+                            detayKitapId === kitap.id ? null : kitap.id,
+                          )
+                        }
+                      >
+                        {detayKitapId === kitap.id ? "Gizle" : "Nüshaları Gör"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {detayKitapId !== null && (
+            <div style={{ marginTop: "16px" }}>
+              <h3>
+                #{detayKitapId} {kitapAdlari.get(detayKitapId) ?? ""} — Nüshalar
+              </h3>
+              {nushaDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
+              {nushaDurum.durum === "hata" && (
+                <p className="durum hata">{nushaDurum.mesaj}</p>
+              )}
+              {nushaDurum.durum === "hazir" && nushaDurum.veri.length === 0 && (
+                <p>Bu kitaba ait kayıtlı nüsha yok.</p>
+              )}
+              {nushaDurum.durum === "hazir" && nushaDurum.veri.length > 0 && (
+                <table className="tablo">
+                  <thead>
+                    <tr>
+                      <th>Nüsha ID</th>
+                      <th>Barkod</th>
+                      <th>Durum</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nushaDurum.veri.map((n) => (
+                      <tr key={n.id}>
+                        <td>{n.id}</td>
+                        <td>{n.barkod}</td>
+                        <td>{n.durum}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {kutuphaneciMi && (
+        <section className="kart tablo-kapsayici bolum">
           <h2>Üyeler / Kullanıcılar</h2>
           {kullaniciDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
           {kullaniciDurum.durum === "hata" && (
@@ -420,7 +494,13 @@ export function PanelSayfasi() {
                       ? `(${kullaniciAdlari.get(odunc.kullaniciId)})`
                       : ""}
                   </td>
-                  <td>{odunc.durum}</td>
+                  <td>
+                    {gecikmisMi(odunc) ? (
+                      <span className="hata">Gecikmiş</span>
+                    ) : (
+                      odunc.durum
+                    )}
+                  </td>
                   <td>{odunc.sonIadeTarihi.slice(0, 10)}</td>
                   {kutuphaneciMi && (
                     <td>
@@ -481,10 +561,20 @@ export function PanelSayfasi() {
                         ? `(${kullaniciAdlari.get(rez.kullaniciId)})`
                         : ""}
                     </td>
-                    <td>{rez.durum}</td>
+                    <td>
+                      {rez.durum === "bekliyor" &&
+                      (kitapRafta.get(rez.kitapId) ?? 0) > 0 ? (
+                          <span className="basari">bekliyor (müsait nüsha var)</span>
+                      ) : rez.durum === "tamamlandi" ? (
+                          <span className="basari">teslim alındı (tamamlandı)</span>
+                      ) : (
+                          rez.durum
+                      )}
+                    </td>
                     <td>{rez.olusturmaZamani.slice(0, 10)}</td>
                     <td>
-                      {rez.durum === "bekliyor" ? (
+                      {rez.durum === "bekliyor" &&
+                      rez.kullaniciId === kullanici.id ? (
                         <button
                           type="button"
                           onClick={() => rezervasyonIptalIslemi(rez.id)}
