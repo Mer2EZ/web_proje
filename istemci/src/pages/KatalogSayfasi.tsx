@@ -1,5 +1,6 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
+import { API_URL } from "../api/istemci";
 import { rezervasyonOlustur } from "../api/islemler";
 import { kitaplariGetir } from "../api/kitaplar";
 import { useAuth } from "../auth/AuthContext";
@@ -15,9 +16,16 @@ const KATEGORILER = [
   "Bilgisayar & Yazılım",
 ];
 
+function wsUrlOlustur(kitapId: number): string {
+  const url = new URL(API_URL, window.location.origin);
+  const protokol = url.protocol === "https:" ? "wss:" : "ws:";
+  return `${protokol}//${url.host}/ws/kitaplar/${kitapId}`;
+}
+
 export function KatalogSayfasi() {
   const { kullanici } = useAuth();
   const [parametreler, setParametreler] = useSearchParams();
+  const [yenileSayac, setYenileSayac] = useState(0);
   const [bildirim, setBildirim] = useState<{ tip: "basari" | "hata"; metin: string } | null>(null);
 
   const kategori = parametreler.get("kategori") ?? "";
@@ -26,8 +34,44 @@ export function KatalogSayfasi() {
 
   const durum = useYukle<Kitap[]>(
     (signal) => kitaplariGetir({ kategori, sayfa, boyut: BOYUT }, signal),
-    [kategori, sayfa],
+    [kategori, sayfa, yenileSayac],
   );
+
+  // Listedeki kitapların ID'leri değişmediği sürece soketleri yeniden açma
+  const gorunenKitapIdleri =
+    durum.durum === "hazir" ? durum.veri.map((k) => k.id).join(",") : "";
+
+  useEffect(() => {
+    const token = kullanici?.token;
+    if (!token || !gorunenKitapIdleri) return;
+
+    const idListesi = gorunenKitapIdleri.split(",").map(Number);
+    const soketler: WebSocket[] = [];
+
+    for (const kitapId of idListesi) {
+      const ws = new WebSocket(wsUrlOlustur(kitapId));
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ tip: "kimlik", token }));
+      };
+      ws.onmessage = (event) => {
+        try {
+          const veri = JSON.parse(event.data) as { tip?: string };
+          if (veri.tip === "nusha_guncellendi") {
+            setYenileSayac((s) => s + 1);
+          }
+        } catch {
+          // Geçersiz JSON gelirse yoksay
+        }
+      };
+      soketler.push(ws);
+    }
+
+    return () => {
+      for (const ws of soketler) {
+        ws.close();
+      }
+    };
+  }, [gorunenKitapIdleri, kullanici?.token]);
 
   function kategoriDegistir(yeniKategori: string) {
     const yeni: Record<string, string> = { sayfa: "1" };

@@ -15,6 +15,7 @@ import {
 } from "../api/islemler";
 import { kitaplariGetir } from "../api/kitaplar";
 import { useAuth } from "../auth/AuthContext";
+import { useKitapSocket } from "../hooks/useKitapSocket";
 import { useYukle } from "../hooks/useYukle";
 import type { Kitap, Kullanici, Nusha, Odunc, Rezervasyon } from "../types";
 
@@ -93,6 +94,10 @@ export function PanelSayfasi() {
     },
     [detayKitapId, yenileSayac],
   );
+
+  useKitapSocket(detayKitapId, k?.token, () => {
+    setYenileSayac((s) => s + 1);
+  });
 
   if (!kullanici) {
     return <Navigate to="/giris" replace />;
@@ -594,3 +599,4 @@ export function PanelSayfasi() {
     </main>
   );
 }
+
