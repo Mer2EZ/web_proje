@@ -2,6 +2,7 @@
 .env
 *.env
 nginx/certs/
+sunucu/bildirimler
 .db
 *.db
 
