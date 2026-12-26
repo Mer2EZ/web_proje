@@ -1,4 +1,6 @@
-﻿from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+﻿"""Ödünç CRUD rotaları — ödünç verme, barkodla ödünç ve iade iş kurallarını uygular."""
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,6 +17,9 @@ router = APIRouter(prefix="/oduncler", tags=["oduncler"])
 
 
 def _rezervasyonu_tamamla(db: Session, kullanici_id: int, kitap_id: int) -> None:
+    """Ödünç verilen kitaba ait kullanıcının bekleyen rezervasyonlarını
+    `tamamlandi` durumuna çeker. Commit yalnızca en az bir kayıt
+    güncellendiyse yapılır."""
     stmt = select(RezervasyonDB).where(
         RezervasyonDB.kullanici_id == kullanici_id,
         RezervasyonDB.kitap_id == kitap_id,
@@ -27,12 +32,15 @@ def _rezervasyonu_tamamla(db: Session, kullanici_id: int, kitap_id: int) -> None
         db.commit()
 
 
-# Sabit yol (/benim) mutlaka parametreli yoldan (/{odunc_id}) ÖNCE tanımlanmalı
+# Sabit yol (/benim) mutlaka parametreli yoldan (/{odunc_id}) ÖNCE tanımlanmalı;
+# aksi halde FastAPI "benim" ifadesini int odunc_id olarak ayrıştırmaya çalışır.
 @router.get("/benim", response_model=list[OduncCikti])
 def benim_odunclerim(
     kullanici: KullaniciDB = Depends(mevcut_kullanici),
     servis: KutuphaneServisi = Depends(get_servis),
 ) -> list[OduncCikti]:
+    """Giriş yapmış kullanıcının YALNIZ KENDİ ödünç kayıtlarını döner —
+    sorgu parametresi YOKTUR, kimin kayıtları isteniyorsa TOKEN belirler."""
     return servis.odunc_listele(kullanici_id=kullanici.id)
 
 
@@ -41,6 +49,7 @@ def odunc_liste(
     _: KullaniciDB = Depends(kutuphaneci_gerekli),
     servis: KutuphaneServisi = Depends(get_servis),
 ) -> list[OduncCikti]:
+    """TÜM ödünç kayıtlarını döner — yalnızca kütüphaneci."""
     return servis.odunc_listele()
 
 
@@ -52,6 +61,13 @@ async def odunc_ver(
     servis: KutuphaneServisi = Depends(get_servis),
     db: Session = Depends(get_db),
 ) -> OduncCikti:
+    """`def`'ten `async def`'e DÖNER: `servis.odunc_ver(...)` (commit içerir,
+    nüshayı `oduncte` yapar) BAŞARIYLA döndükten SONRA hem
+    `background_tasks.add_task(...)` bildirim yazımını kuyruğa EKLER
+    (cevap döndükten SONRA çalışır, istemci BEKLEMEZ), hem varsa bekleyen
+    rezervasyon tamamlanır hem de `await yonetici.yayinla(...)` ilgili
+    kitabı izleyen diğer istemcileri HEMEN haberdar eder.
+    """
     odunc = servis.odunc_ver(veri)
     ayarlar = get_ayarlar()
     background_tasks.add_task(
@@ -79,6 +95,14 @@ async def barkod_ile_odunc_ver(
     servis: KutuphaneServisi = Depends(get_servis),
     db: Session = Depends(get_db),
 ) -> OduncCikti:
+    """Nüsha ID yerine doğrudan barkod üzerinden ödünç verir; yalnızca
+    kütüphaneci yetkilidir.
+
+    Commit'ten SONRA arka plan bildirimi (`background_tasks.add_task`)
+    kuyruğa alınır, varsa bekleyen rezervasyon `tamamlandi` yapılır ve
+    WebSocket üzerinden (`await yonetici.yayinla(...)`) nüsha durumu
+    anlık olarak `oduncte` şeklinde yayınlanır.
+    """
     odunc = servis.odunc_ver_barkodla(veri.barkod, veri.kullanici_id)
     ayarlar = get_ayarlar()
     background_tasks.add_task(
@@ -104,6 +128,10 @@ def odunc_detay(
     kullanici: KullaniciDB = Depends(mevcut_kullanici),
     servis: KutuphaneServisi = Depends(get_servis),
 ) -> OduncCikti:
+    """IDOR kapanışı / sahiplik kontrolü: ödünç kaydı BAŞKASININSA VE
+    giriş yapan kütüphaneci DEĞİLSE `403` döner (kütüphaneci,
+    `GET /oduncler` liste rotasında zaten TÜM ödünçleri okuma yetkisine
+    sahip olduğu için tutarlılık amacıyla burada da izinlidir)."""
     odunc = servis.odunc_getir(odunc_id)
     if odunc is None:
         raise HTTPException(status_code=404, detail="Ödünç kaydı bulunamadı")
@@ -119,6 +147,13 @@ async def odunc_iade_al(
     servis: KutuphaneServisi = Depends(get_servis),
     db: Session = Depends(get_db),
 ) -> OduncCikti:
+    """Ödünçteki nüshayı iade alır — yalnızca kütüphaneci yetkilidir.
+
+    `def`'ten `async def`'e DÖNER: `servis.iade_al(...)` (commit içerir)
+    BAŞARIYLA döndükten SONRA `await yonetici.yayinla(...)` çağrılır;
+    yayın sırası önemlidir, işlem hata verirse istemcilere yanlış bir
+    `rafta` olayı gönderilmez.
+    """
     odunc = servis.iade_al(odunc_id)
     nusha = db.get(NushaDB, odunc.nusha_id)
     if nusha is not None:

@@ -1,4 +1,6 @@
-﻿from datetime import datetime
+﻿"""Kayıt/giriş rotaları — kimlik doğrulamanın (authentication) giriş kapısı."""
+
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -19,6 +21,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.get("/kullanicilar", response_model=list[Kullanici])
 def kullanici_liste(
+    # Kütüphaneci panelinde kullanıcı listelemek için eklendi;
+    # response_model=list[Kullanici] kullanıldığı için şifre özeti dışarı sızmaz
     _kutuphaneci: KullaniciDB = Depends(kutuphaneci_gerekli),
     db: Session = Depends(get_db),
 ) -> list[Kullanici]:
@@ -29,6 +33,13 @@ def kullanici_liste(
 
 @router.post("/kayit", response_model=Kullanici, status_code=201)
 def auth_kayit(veri: KullaniciKayit, db: Session = Depends(get_db)) -> Kullanici:
+    """
+    Şifreyi 'bcrypt' ile özetleyip yeni bir 'KullaniciDB' satırı ekler.
+
+    'kullanici_adi' ZATEN VARSA veritabanının 'UNIQUE' kısıtı bir
+    'IntegrityError' fırlatır — bu Hf.8 Ünite 4'ün 'IntegrityError' → '409'
+    çevirme deseninin TEKRARIDIR.
+    """
     kullanici_db = KullaniciDB(
         kullanici_adi=veri.kullanici_adi,
         eposta=veri.eposta,
@@ -54,6 +65,15 @@ def auth_token(
     form_verisi: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ) -> Token:
+    """'OAuth2PasswordRequestForm'dan 'username'/'password' okur (OAuth2
+    standardının alan adları — bizim 'kullaniciAdi' alan adımız DEĞİL,
+    form-encoded gövde JSON DEĞİL).
+
+    'Depends(hiz_sinirlayici)' bu rotayı kaba kuvvet denemelerine karşı
+    sabit pencereli bir sayaçla SINIRLAR (Ünite 3); başarısız bir giriş
+    denemesi AYRICA bir denetim izi (audit trail) satırı olarak günlüğe
+    yazılır — şifrenin KENDİSİ ASLA loglanmaz, yalnızca kullanıcı adı BİLE
+    değil (Ünite 4). """
     kimlik_dogrulama_hatasi = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Kullanıcı adı ya da şifre hatalı",

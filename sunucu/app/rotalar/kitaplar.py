@@ -1,4 +1,6 @@
-﻿from typing import Literal
+﻿"""Kitap CRUD rotaları."""
+
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -19,6 +21,9 @@ def kitap_liste(
     sirala: Literal["baslik", "yazar", "yayin_yili"] = "baslik",
     servis: KutuphaneServisi = Depends(get_servis),
 ) -> list[Kitap]:
+    """'boyut' bir ÜST SINIR (le=100) alır; kaynak tüketimini önler.
+    'sirala' yalnızca 'Literal["baslik", "yazar", "yayin_yili"]' DEĞERLERİNİ kabul eder;
+    üçü de geçersiz bir istek SQL'e hiç ULAŞMADAN '422' ile REDDEDİLİR."""
     return servis.kitap_listele(
         sayfa=sayfa, boyut=boyut, q=q, kategori=kategori, sirala=sirala
     )
