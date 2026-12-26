@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>KTÜ Kampüs Kütüphanesi Ödünç ve Rezervasyon Sistemi — Proje Raporu</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 16mm 15mm 16mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+      font-size: 9.4pt;
+      line-height: 1.42;
+      color: #1e293b;
+      background: #ffffff;
+    }
+    .rapor-baslik {
+      border-bottom: 2.5px solid #0f172a;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .rapor-baslik .kurum {
+      font-size: 8.2pt;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #475569;
+      text-transform: uppercase;
+    }
+    .rapor-baslik h1 {
+      margin: 3px 0 2px;
+      font-size: 15.5pt;
+      color: #0f172a;
+      letter-spacing: -0.2px;
+    }
+    .rapor-baslik .alt {
+      font-size: 9pt;
+      color: #334155;
+    }
+    .kunye-kutu {
+      text-align: right;
+      font-size: 8.4pt;
+      color: #334155;
+      line-height: 1.45;
+    }
+    h2 {
+      font-size: 11.6pt;
+      color: #0f172a;
+      border-left: 3.5px solid #1e3a8a;
+      padding-left: 8px;
+      margin: 14px 0 7px;
+      break-after: avoid;
+    }
+    h3 {
+      font-size: 9.8pt;
+      color: #1e3a8a;
+      margin: 9px 0 4px;
+      break-after: avoid;
+    }
+    p {
+      margin: 0 0 6px;
+      text-align: justify;
+    }
+    ul, ol {
+      margin: 4px 0 8px 18px;
+      padding: 0;
+    }
+    li {
+      margin-bottom: 3px;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 8.4pt;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: #0f172a;
+    }
+    pre {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 7.8pt;
+      line-height: 1.32;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 8px 10px;
+      margin: 6px 0 10px;
+      break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 10px;
+      font-size: 8.2pt;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    tr {
+      break-inside: avoid;
+    }
+    .ortala {
+      text-align: center;
+    }
+    .diyagram-kutu {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px;
+      margin: 6px 0 10px;
+      background: #ffffff;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .sekil-altyazi {
+      font-size: 8pt;
+      color: #475569;
+      margin-top: 4px;
+      text-align: center;
+      font-style: italic;
+    }
+    .iki-sutun {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 10px;
+      align-items: start;
+    }
+    .karar-karti {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 5px;
+      padding: 7px 9px;
+      margin-bottom: 7px;
+      break-inside: avoid;
+    }
+    .karar-karti h3 {
+      margin-top: 0;
+    }
+    .sayfa-kir {
+      page-break-before: always;
+    }
+    /* Numaralı Ekran Görüntüsü Arayüz Çerçeveleri */
+    .ekran-izgara {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .ekran-cerceve {
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #f8fafc;
+      break-inside: avoid;
+    }
+    .tarayici-cubuk {
+      background: #e2e8f0;
+      padding: 4px 8px;
+      font-size: 7.4pt;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .noktalar {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .nokta {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .url-kutu {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      padding: 1px 6px;
+      flex: 1;
+      font-family: Consolas, monospace;
+      font-size: 7pt;
+      color: #0f172a;
+    }
+    .ekran-icerik {
+      padding: 8px;
+      font-size: 7.3pt;
+      background: #f5f6f8;
+      min-height: 128px;
+    }
+    .mini-nav {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 3px 6px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 7pt;
+    }
+    .mini-kart {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 5px 6px;
+      margin-bottom: 5px;
+    }
+    .mini-kart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .mini-btn {
+      display: inline-block;
+      background: #1f2937;
+      color: #ffffff;
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 6.6pt;
+    }
+    .mini-btn-acik {
+      display: inline-block;
+      background: #ffffff;
+      color: #1f2937;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 6.6pt;
+    }
+    .rozet-yesil {
+      background: #dcfce7;
+      color: #166534;
+      padding: 1px 5px;
+      border-radius: 99px;
+      font-weight: 600;
+      font-size: 6.6pt;
+    }
+    .rozet-sari {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 1px 5px;
+      border-radius: 99px;
+      font-weight: 600;
+      font-size: 6.6pt;
+    }
+    .rozet-kirmizi {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 1px 5px;
+      border-radius: 99px;
+      font-weight: 600;
+      font-size: 6.6pt;
+    }
+    .mini-tablo {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 6.7pt;
+      margin: 3px 0;
+    }
+    .mini-tablo th, .mini-tablo td {
+      padding: 2px 4px;
+      border: 1px solid #e2e8f0;
+    }
+    .mini-banner {
+      background: #ecfdf5;
+      border: 1px solid #34d399;
+      color: #065f46;
+      border-radius: 4px;
+      padding: 4px 6px;
+      margin-bottom: 5px;
+      font-size: 6.8pt;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BAŞLIK -->
+  <header class="rapor-baslik">
+    <div>
+      <div class="kurum">Karadeniz Teknik Üniversitesi · Bilgisayar Bilimleri · IST4017 Web Programlama</div>
+      <h1>Kampüs Kütüphanesi Ödünç ve Rezervasyon Sistemi</h1>
+      <div class="alt">Dönem Projesi Teknik Raporu (Proje 1) — React 19 + TypeScript · FastAPI · SQLAlchemy 2.0 · SQLite · WebSocket</div>
+    </div>
+    <div class="kunye-kutu">
+      <strong>Dönem:</strong> 2026–2027 Güz<br />
+      <strong>Teslim Tarihi:</strong> Aralık 2026
+    </div>
+  </header>
+
+  <!-- 1. GİRİŞ VE ROLLER -->
+  <h2>1. Giriş ve Kullanıcı Rolleri</h2>
+  <p>
+    Kampüs Kütüphanesi Ödünç ve Rezervasyon Sistemi; kitap kataloğunun aranması, fiziksel nüshaların barkod bazında takip edilmesi,
+    ödünç verme ve iade işlemlerinin eşzamanlılık hatalarına karşı transaction güvencesiyle yürütülmesi ve rafta müsait nüshası
+    kalmayan kitaplar için sıraya dayalı rezervasyon ile gerçek zamanlı WebSocket bildirimi sunulması amacıyla geliştirilmiştir.
+    Sistem ön yüzde <strong>React 19 + TypeScript (Vite, React Router)</strong>, arka uçta <strong>FastAPI + Pydantic v2 + SQLAlchemy 2.0 + SQLite</strong>
+    ve kimlik doğrulamada <strong>OAuth2 Password Bearer + bcrypt + PyJWT</strong> yığınını kullanır.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 18%;">Kullanıcı Rolü</th>
+        <th style="width: 22%;">Kimlik Durumu</th>
+        <th>Yetki Kapsamı ve Temel İş Akışları</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Ziyaretçi</strong></td>
+        <td>Giriş yapmamış (Anonim)</td>
+        <td>Kataloğu görüntüler; başlık, yazar ve ISBN araması (<code>?q=</code>), dinamik kategori filtresi (<code>?kategori=</code>), sıralama ve sayfalama yapar. Kitap detay sayfasında (<code>/kitaplar/:id</code>) barkod bazlı nüsha durumlarını (<code>rafta</code>, <code>oduncte</code>, <code>kayip</code>) inceler.</td>
+      </tr>
+      <tr>
+        <td><strong>Üye</strong></td>
+        <td>JWT (<code>rol="uye"</code>)</td>
+        <td>Rafta nüshası olmayan kitaplar için rezervasyon açar ve kendi rezervasyonunu iptal eder; kitap iade edildiğinde açık sekmesinde canlı <code>rezervasyon_hazir</code> bildirimi alır. <code>Hesabım</code> sayfasında gecikmiş ödünç uyarılarını görür ve rezervasyonsuz aktif ödüncünü 1 kez <strong>+7 gün</strong> uzatır.</td>
+      </tr>
+      <tr>
+        <td><strong>Kütüphaneci</strong></td>
+        <td>JWT (<code>rol="kutuphaneci"</code>)</td>
+        <td>Kitap ve nüsha ekler, düzenler, siler, nüshaları <code>kayip</code>/<code>rafta</code> işaretler; barkod veya nüsha ID ile 14 günlük ödünç verir, iade alır; tüm kullanıcıları, rezervasyonları ve <code>?gecikmis=true</code> filtresiyle gecikmiş ödünçleri yönetir.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 2. MİMARİ ŞEMA VE KLASÖR YAPISI -->
+  <h2>2. Mimari Şema ve Klasör Yapısı</h2>
+  <div class="diyagram-kutu">
+    <svg viewBox="0 0 820 185" width="100%" height="168" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+      <defs>
+        <marker id="ok" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#334155" />
+        </marker>
+      </defs>
+      <!-- İstemci Kutusu -->
+      <rect x="10" y="15" width="215" height="155" rx="7" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+      <text x="117" y="34" font-size="11" font-weight="700" text-anchor="middle" fill="#1e3a8a">Ön Yüz (React 19 + TS + Vite)</text>
+      <rect x="22" y="44" width="191" height="52" rx="4" fill="#ffffff" stroke="#93c5fd"/>
+      <text x="117" y="61" font-size="9.5" font-weight="600" text-anchor="middle" fill="#0f172a">5 Sayfalık React Router</text>
+      <text x="117" y="75" font-size="8.3" text-anchor="middle" fill="#475569">Katalog · KitapDetay · Giriş/Kayıt</text>
+      <text x="117" y="88" font-size="8.3" text-anchor="middle" fill="#475569">Hesabım · KütüphaneciPaneli</text>
+      <rect x="22" y="105" width="191" height="54" rx="4" fill="#ffffff" stroke="#93c5fd"/>
+      <text x="117" y="121" font-size="9.5" font-weight="600" text-anchor="middle" fill="#0f172a">Context, Hook ve API Katmanı</text>
+      <text x="117" y="135" font-size="8.2" text-anchor="middle" fill="#475569">AuthContext · useYukle · apiIstek</text>
+      <text x="117" y="148" font-size="8.2" text-anchor="middle" fill="#475569">useKitapSocket · useBildirimSocket</text>
+
+      <!-- Ağ Okları -->
+      <line x1="227" y1="68" x2="298" y2="68" stroke="#334155" stroke-width="1.4" marker-end="url(#ok)"/>
+      <line x1="298" y1="82" x2="227" y2="82" stroke="#334155" stroke-width="1.4" marker-end="url(#ok)"/>
+      <text x="262" y="61" font-size="8" font-weight="600" text-anchor="middle" fill="#0f172a">REST JSON</text>
+      <text x="262" y="95" font-size="7.8" text-anchor="middle" fill="#475569">Bearer JWT</text>
+
+      <line x1="227" y1="132" x2="298" y2="132" stroke="#059669" stroke-width="1.4" stroke-dasharray="4 2" marker-end="url(#ok)"/>
+      <line x1="298" y1="144" x2="227" y2="144" stroke="#059669" stroke-width="1.4" stroke-dasharray="4 2" marker-end="url(#ok)"/>
+      <text x="262" y="125" font-size="8" font-weight="600" text-anchor="middle" fill="#065f46">WebSocket</text>
+      <text x="262" y="157" font-size="7.6" text-anchor="middle" fill="#065f46">/ws/bildirimler</text>
+
+      <!-- Sunucu Kutusu -->
+      <rect x="302" y="10" width="358" height="165" rx="7" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+      <text x="481" y="28" font-size="11" font-weight="700" text-anchor="middle" fill="#0f172a">Arka Uç (FastAPI + Pydantic v2)</text>
+
+      <rect x="314" y="37" width="104" height="126" rx="4" fill="#fefce8" stroke="#eab308"/>
+      <text x="366" y="53" font-size="9" font-weight="700" text-anchor="middle" fill="#854d0e">Middleware</text>
+      <text x="366" y="69" font-size="7.8" text-anchor="middle" fill="#713f12">1. IstekGunluk</text>
+      <text x="366" y="84" font-size="7.8" text-anchor="middle" fill="#713f12">2. GovdeSiniri</text>
+      <text x="366" y="99" font-size="7.8" text-anchor="middle" fill="#713f12">3. GuvBasliklari</text>
+      <text x="366" y="114" font-size="7.8" text-anchor="middle" fill="#713f12">4. CORS</text>
+      <text x="366" y="133" font-size="7.5" text-anchor="middle" fill="#991b1b">+ Genel 500</text>
+      <text x="366" y="145" font-size="7.5" text-anchor="middle" fill="#991b1b">İstisna İşleyici</text>
+
+      <rect x="428" y="37" width="108" height="126" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="482" y="53" font-size="9" font-weight="700" text-anchor="middle" fill="#0f172a">Rotalar &amp; Yetki</text>
+      <text x="482" y="68" font-size="7.8" text-anchor="middle" fill="#334155">auth (+hiz_siniri)</text>
+      <text x="482" y="82" font-size="7.8" text-anchor="middle" fill="#334155">kitaplar / nushalar</text>
+      <text x="482" y="96" font-size="7.8" text-anchor="middle" fill="#334155">oduncler (+uzat/iade)</text>
+      <text x="482" y="110" font-size="7.8" text-anchor="middle" fill="#334155">rezervasyonlar</text>
+      <text x="482" y="126" font-size="7.6" font-weight="600" text-anchor="middle" fill="#1e3a8a">Depends: 401 / 403</text>
+      <text x="482" y="142" font-size="7.6" font-weight="600" text-anchor="middle" fill="#065f46">WS BaglantiYoneticisi</text>
+
+      <rect x="546" y="37" width="102" height="126" rx="4" fill="#f0fdf4" stroke="#22c55e"/>
+      <text x="597" y="53" font-size="9" font-weight="700" text-anchor="middle" fill="#166534">Servis &amp; Görev</text>
+      <text x="597" y="70" font-size="8" font-weight="600" text-anchor="middle" fill="#14532d">KutuphaneServisi</text>
+      <text x="597" y="84" font-size="7.5" text-anchor="middle" fill="#166534">İş Kuralları (409)</text>
+      <text x="597" y="98" font-size="7.5" text-anchor="middle" fill="#166534">Sahiplik &amp; Limit</text>
+      <line x1="554" y1="112" x2="640" y2="112" stroke="#86efac"/>
+      <text x="597" y="127" font-size="7.8" font-weight="600" text-anchor="middle" fill="#14532d">BackgroundTasks</text>
+      <text x="597" y="141" font-size="7.4" text-anchor="middle" fill="#166534">bildirim.py (async)</text>
+
+      <!-- Veritabanı Kutusu -->
+      <line x1="662" y1="92" x2="692" y2="92" stroke="#334155" stroke-width="1.5" marker-end="url(#ok)"/>
+      <rect x="696" y="32" width="114" height="122" rx="7" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.5"/>
+      <text x="753" y="52" font-size="10" font-weight="700" text-anchor="middle" fill="#581c87">SQLite 3</text>
+      <text x="753" y="67" font-size="8.2" text-anchor="middle" fill="#6b21a8">SQLAlchemy 2.0</text>
+      <text x="753" y="83" font-size="7.6" font-weight="600" text-anchor="middle" fill="#3b0764">BEGIN IMMEDIATE</text>
+      <text x="753" y="98" font-size="7.5" text-anchor="middle" fill="#4c1d95">5 Tablo (1–N)</text>
+      <text x="753" y="112" font-size="7.5" text-anchor="middle" fill="#4c1d95">Kısmi UNIQUE</text>
+      <text x="753" y="126" font-size="7.5" text-anchor="middle" fill="#4c1d95">Cascade Silme</text>
+      <text x="753" y="142" font-size="7.5" text-anchor="middle" fill="#6b21a8">kutuphane.db</text>
+    </svg>
+    <div class="sekil-altyazi">Mimari Şema: İstemci–Sunucu İletişimi, Dıştan İçe Middleware Katmanları, Servis/Depo Soyutlaması ve SQLite Kalıcılığı</div>
+  </div>
+
+  <div class="iki-sutun">
+    <div>
+      <pre>web_proje/
+├── README.md, pytest.ini, docker-compose.yml
+├── sunucu/
+│   ├── .env.example, requirements.txt
+│   ├── app/
+│   │   ├── main.py, ayarlar.py, veritabani.py
+│   │   ├── orm_modeller.py, modeller.py, depo.py
+│   │   ├── guvenlik.py, bagimliliklar.py, tohum.py
+│   │   ├── hiz_siniri.py, govde_siniri.py, gunluk.py
+│   │   ├── guvenlik_basliklari.py, hata_isleyici.py
+│   │   ├── rotalar/ (auth, kitaplar, oduncler, rezervasyonlar)
+│   │   └── ws/ (yonetici.py, mesajlar.py, rotalar.py)
+│   └── tests/ (13 modül, 86 pytest testi)
+└── istemci/
+    └── src/
+        ├── App.tsx, App.css, types.ts
+        ├── auth/AuthContext.tsx
+        ├── api/ (istemci, auth, kitaplar, islemler)
+        ├── hooks/ (useYukle, useKitapSocket, useBildirimSocket)
+        └── pages/ (Katalog, KitapDetay, Giris, Hesabim, Kutuphaneci)</pre>
+    </div>
+    <div>
+      <p>
+        <strong>Katman Sorumlulukları:</strong> Sunucu tarafında rota fonksiyonları (<code>app/rotalar/*</code>) yalnızca HTTP parametrelerini ayrıştırır,
+        yetki bağımlılıklarını çalıştırır ve WebSocket/arka plan bildirimlerini tetikler; tüm veritabanı sorguları ve iş kuralları
+        <code>KutuphaneServisi</code> (<code>app/depo.py</code>) içinde toplanmıştır.
+      </p>
+      <p>
+        Ön yüzde tüm HTTP çağrıları <code>Authorization</code> başlığını ve hata mesajı ayrıştırmasını tek merkezden yöneten
+        <code>apiIstek&lt;T&gt;</code> yardımcısından geçer. Veri yükleme durumları (<code>yukleniyor | hata | hazir</code>)
+        <code>AbortController</code> destekli <code>useYukle</code> özel hook'u ile yönetilir.
+      </p>
+    </div>
+  </div>
+
+  <!-- 3. VARLIK-İLİŞKİ ŞEMASI -->
+  <h2>3. Varlık–İlişki (ER) Şeması</h2>
+  <div class="diyagram-kutu">
+    <svg viewBox="0 0 820 230" width="100%" height="205" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Consolas, sans-serif">
+      <!-- KULLANICILAR -->
+      <rect x="12" y="42" width="170" height="142" rx="5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.5"/>
+      <rect x="12" y="42" width="170" height="22" rx="5" fill="#1e3a8a"/>
+      <text x="97" y="57" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">kullanicilar</text>
+      <text x="20" y="79" font-size="8.2" fill="#0f172a"><tspan font-weight="700">PK</tspan> id : int</text>
+      <text x="20" y="95" font-size="8.2" fill="#0f172a"><tspan font-weight="700" fill="#b45309">UK</tspan> kullanici_adi : str</text>
+      <text x="20" y="111" font-size="8.2" fill="#334155">   eposta : str</text>
+      <text x="20" y="127" font-size="8.2" fill="#334155">   sifre_ozeti : str</text>
+      <text x="20" y="143" font-size="8.2" fill="#334155">   rol : uye | kutuphaneci</text>
+      <text x="20" y="159" font-size="8.2" fill="#334155">   olusturma_zamani : str</text>
+
+      <!-- ODUNCLER -->
+      <rect x="275" y="6" width="235" height="142" rx="5" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+      <rect x="275" y="6" width="235" height="22" rx="5" fill="#0f766e"/>
+      <text x="392" y="21" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">oduncler</text>
+      <text x="283" y="42" font-size="8.2" fill="#0f172a"><tspan font-weight="700">PK</tspan> id : int</text>
+      <text x="283" y="57" font-size="8.2" fill="#0f172a"><tspan font-weight="700" fill="#1d4ed8">FK</tspan> nusha_id : int  <tspan fill="#b45309" font-weight="700">[Kısmi UK: aktif]</tspan></text>
+      <text x="283" y="72" font-size="8.2" fill="#0f172a"><tspan font-weight="700" fill="#1d4ed8">FK</tspan> kullanici_id : int</text>
+      <text x="283" y="87" font-size="8.2" fill="#334155">   alis_tarihi, son_iade_tarihi : str</text>
+      <text x="283" y="102" font-size="8.2" fill="#334155">   iade_tarihi : str | NULL</text>
+      <text x="283" y="117" font-size="8.2" fill="#334155">   durum : aktif | iade</text>
+      <text x="283" y="132" font-size="8.2" fill="#334155">   uzatildi : bool (default=False)</text>
+
+      <!-- REZERVASYONLAR -->
+      <rect x="275" y="156" width="235" height="70" rx="5" fill="#ffffff" stroke="#7e22ce" stroke-width="1.5"/>
+      <rect x="275" y="156" width="235" height="20" rx="5" fill="#7e22ce"/>
+      <text x="392" y="170" font-size="9.2" font-weight="700" text-anchor="middle" fill="#ffffff">rezervasyonlar</text>
+      <text x="283" y="189" font-size="8" fill="#0f172a"><tspan font-weight="700">PK</tspan> id · <tspan font-weight="700" fill="#1d4ed8">FK</tspan> kitap_id · <tspan font-weight="700" fill="#1d4ed8">FK</tspan> kullanici_id</text>
+      <text x="283" y="203" font-size="8" fill="#334155">olusturma_zamani : str</text>
+      <text x="283" y="217" font-size="8" fill="#334155">durum : bekliyor | hazir | iptal | tamamlandi</text>
+
+      <!-- NUSHALAR -->
+      <rect x="605" y="12" width="202" height="92" rx="5" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
+      <rect x="605" y="12" width="202" height="21" rx="5" fill="#b45309"/>
+      <text x="706" y="26" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">nushalar</text>
+      <text x="613" y="47" font-size="8.2" fill="#0f172a"><tspan font-weight="700">PK</tspan> id : int</text>
+      <text x="613" y="62" font-size="8.2" fill="#0f172a"><tspan font-weight="700" fill="#1d4ed8">FK</tspan> kitap_id : int</text>
+      <text x="613" y="77" font-size="8.2" fill="#0f172a"><tspan font-weight="700" fill="#b45309">UK</tspan> barkod : str</text>
+      <text x="613" y="92" font-size="8.2" fill="#334155">   durum : rafta | oduncte | kayip</text>
+
+      <!-- KITAPLAR -->
+      <rect x="605" y="118" width="202" height="108" rx="5" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.5"/>
+      <rect x="605" y="118" width="202" height="21" rx="5" fill="#1e3a8a"/>
+      <text x="706" y="132" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">kitaplar</text>
+      <text x="613" y="152" font-size="8.1" fill="#0f172a"><tspan font-weight="700">PK</tspan> id : int · <tspan font-weight="700" fill="#b45309">UK</tspan> isbn : str</text>
+      <text x="613" y="167" font-size="8.1" fill="#334155">baslik : str · yazar : str</text>
+      <text x="613" y="182" font-size="8.1" fill="#334155">yayin_yili : int · kategori : str</text>
+      <text x="613" y="197" font-size="8.1" fill="#334155">raf_kodu : str</text>
+      <text x="613" y="213" font-size="7.6" font-style="italic" fill="#475569">(cascade: nushalar, rezervasyonlar)</text>
+
+      <!-- İlişki Çizgileri -->
+      <line x1="182" y1="78" x2="275" y2="72" stroke="#334155" stroke-width="1.3"/>
+      <text x="193" y="72" font-size="8" font-weight="700" fill="#0f172a">1</text>
+      <text x="260" y="68" font-size="8" font-weight="700" fill="#0f172a">N</text>
+
+      <line x1="182" y1="155" x2="275" y2="188" stroke="#334155" stroke-width="1.3"/>
+      <text x="193" y="153" font-size="8" font-weight="700" fill="#0f172a">1</text>
+      <text x="260" y="183" font-size="8" font-weight="700" fill="#0f172a">N</text>
+
+      <line x1="605" y1="58" x2="510" y2="58" stroke="#334155" stroke-width="1.3"/>
+      <text x="592" y="53" font-size="8" font-weight="700" fill="#0f172a">1</text>
+      <text x="516" y="53" font-size="8" font-weight="700" fill="#0f172a">N</text>
+
+      <line x1="706" y1="118" x2="706" y2="104" stroke="#334155" stroke-width="1.3"/>
+      <text x="712" y="116" font-size="7.8" font-weight="700" fill="#0f172a">1:N</text>
+
+      <line x1="605" y1="188" x2="510" y2="188" stroke="#334155" stroke-width="1.3"/>
+      <text x="592" y="183" font-size="8" font-weight="700" fill="#0f172a">1</text>
+      <text x="516" y="183" font-size="8" font-weight="700" fill="#0f172a">N</text>
+    </svg>
+    <div class="sekil-altyazi">Varlık–İlişki Şeması: 5 Tablo, 5 Adet 1–N İlişki, Benzersiz Sütun Kısıtları ve Kısmi UNIQUE İndeks (ux_oduncler_aktif_nusha)</div>
+  </div>
+
+  <!-- 4. UÇ NOKTA TABLOSU VE YETKİ MATRİSİ -->
+  <h2 class="sayfa-kir">4. Uç Nokta Tablosu ve Yetki Matrisi</h2>
+  <p>
+    Sunucudaki tüm uç noktalar kaynak temelli çoğul yollarla tasarlanmış; kimliksiz erişim (<code>401 Unauthorized</code>) ile
+    yetkisiz rol veya sahiplik ihlali (<code>403 Forbidden</code>) zincirleme FastAPI bağımlılıklarıyla kesin olarak ayrılmıştır:
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 10%;">Metot</th>
+        <th style="width: 30%;">Yol</th>
+        <th class="ortala" style="width: 12%;">Ziyaretçi</th>
+        <th class="ortala" style="width: 16%;">Üye</th>
+        <th class="ortala" style="width: 14%;">Kütüphaneci</th>
+        <th>İş Kuralı / Açıklama</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>GET</code></td><td><code>/</code>, <code>/kitaplar</code>, <code>/kitaplar/kategoriler</code></td><td class="ortala">200</td><td class="ortala">200</td><td class="ortala">200</td><td>Arama (<code>?q=</code> ≤100), kategori, sıralama, sayfalama.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/kitaplar/{id}</code>, <code>/kitaplar/{id}/nushalar</code></td><td class="ortala">200 / 404</td><td class="ortala">200 / 404</td><td class="ortala">200 / 404</td><td>Kitap künyesi, <code>raftaNusha</code> sayacı ve nüsha listesi.</td></tr>
+      <tr><td><code>POST</code></td><td><code>/auth/kayit</code></td><td class="ortala">201 / 409</td><td class="ortala">201 / 409</td><td class="ortala">201 / 409</td><td><code>bcrypt</code> özetli kayıt; şifre 8–72 karakter (<code>422</code>).</td></tr>
+      <tr><td><code>POST</code></td><td><code>/auth/token</code></td><td class="ortala">200 / 401</td><td class="ortala">200 / 401</td><td class="ortala">200 / 401</td><td>OAuth2 form girişi; 60 sn'de &gt;5 denemede <code>429</code>.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/auth/kullanicilar</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">200</td><td>Şifre alanı içermeyen kullanıcı listesi.</td></tr>
+      <tr><td><code>POST/PUT</code></td><td><code>/kitaplar</code>, <code>/kitaplar/{id}</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">201 / 200</td><td>Katalog yönetimi; çakışan ISBN için <code>409</code>.</td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/kitaplar/{id}</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">204 / 409</td><td>Ödünçte nüshası varsa <code>409</code>; yoksa cascade siler.</td></tr>
+      <tr><td><code>POST</code></td><td><code>/kitaplar/{id}/nushalar</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">201 / 409</td><td>Yeni nüsha ekler; çakışan barkod için <code>409</code>.</td></tr>
+      <tr><td><code>PATCH</code></td><td><code>/kitaplar/{id}/nushalar/{nid}</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">200 / 409</td><td>Barkod veya <code>rafta ↔ kayip</code> günceller + WS yayını.</td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/kitaplar/{id}/nushalar/{nid}</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">204 / 409</td><td>Ödünçteki nüsha silinemez (<code>409</code>).</td></tr>
+      <tr><td><code>GET</code></td><td><code>/oduncler/benim</code></td><td class="ortala">401</td><td class="ortala">200 (Kendi)</td><td class="ortala">200 (Kendi)</td><td>Kullanıcı kimliği sorgudan değil JWT'den okunur.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/oduncler</code> (<code>?gecikmis=true</code>)</td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">200</td><td>Tüm ödünçler veya yalnız süresi geçmiş aktifler.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/oduncler/{id}</code></td><td class="ortala">401</td><td class="ortala">200 / 403</td><td class="ortala">200 / 404</td><td>IDOR korumalı; yalnız ödünç sahibi veya kütüphaneci.</td></tr>
+      <tr><td><code>POST</code></td><td><code>/oduncler</code>, <code>/oduncler/barkod</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">201 / 409</td><td>14 gün süre, maks. 3 aktif ödünç, arka plan + WS.</td></tr>
+      <tr><td><code>POST</code></td><td><code>/oduncler/{id}/uzat</code></td><td class="ortala">401</td><td class="ortala">200 / 403</td><td class="ortala">200 / 409</td><td>Rezervasyon yoksa 1 kez +7 gün uzatır (aksi <code>409</code>).</td></tr>
+      <tr><td><code>POST</code></td><td><code>/oduncler/{id}/iade</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">200 / 409</td><td>İade alır; sıradaki rezervasyonu <code>hazir</code> yapıp bildirir.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/rezervasyonlar/benim</code></td><td class="ortala">401</td><td class="ortala">200 (Kendi)</td><td class="ortala">200 (Kendi)</td><td>Giriş yapan kullanıcının rezervasyon geçmişi.</td></tr>
+      <tr><td><code>GET</code></td><td><code>/rezervasyonlar</code></td><td class="ortala">401</td><td class="ortala">403</td><td class="ortala">200</td><td>Tüm sistem rezervasyonlarının listesi.</td></tr>
+      <tr><td><code>POST</code></td><td><code>/rezervasyonlar</code></td><td class="ortala">401</td><td class="ortala">201 / 409</td><td class="ortala">201 / 409</td><td>Rafta nüsha varken veya zaten sıradayken <code>409</code>.</td></tr>
+      <tr><td><code>DELETE</code></td><td><code>/rezervasyonlar/{id}</code></td><td class="ortala">401</td><td class="ortala">204 / 403</td><td class="ortala">204 / 403</td><td>Sahiplik zorunlu; başkasının rezervasyonuna <code>403</code>.</td></tr>
+      <tr><td><code>WS</code></td><td><code>/ws/kitaplar/{id}</code>, <code>/ws/bildirimler</code></td><td class="ortala">4401 Red</td><td class="ortala">Açık</td><td class="ortala">Açık</td><td>İlk mesajda JWT doğrulama; canlı nüsha ve hazır olayı.</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 5. TASARIM KARARLARI VE TEHDİT MODELİ -->
+  <h2>5. Tasarım Kararları, Gerekçeleri ve Tehdit Modeli</h2>
+
+  <div class="karar-karti">
+    <h3>Karar 1: Kısmi UNIQUE İndeks (<code>ux_oduncler_aktif_nusha</code>) ve SQLite <code>BEGIN IMMEDIATE</code> Kilidi</h3>
+    <p>
+      İade edilen kayıtlar silinmeyip <code>durum='iade'</code> olarak saklandığı için <code>oduncler.nusha_id</code> üzerinde düz bir <code>UNIQUE</code> kısıtı kullanılamaz
+      (aksi halde bir nüsha ömrü boyunca yalnızca bir kez ödünç verilebilir). Yalnızca uygulama kodunda durum kontrolü yapmak ise eşzamanlı iki istekte yarış durumuna (race condition) açıktır.
+      Bu nedenle <code>sqlite_where=(OduncDB.durum == "aktif")</code> koşuluyla kısmi bir <code>UNIQUE</code> indeks kurulmuş ve her bağlantıda <code>BEGIN IMMEDIATE</code> etkinleştirilmiştir;
+      eşzamanlı çakışmalarda veritabanı ikinci yazmayı reddeder ve uygulama <code>IntegrityError</code>'u yakalayıp <code>409 Conflict</code> döner.
+    </p>
+  </div>
+
+  <div class="karar-karti">
+    <h3>Karar 2: WebSocket'te URL Sorgu Parametresi Yerine İlk Mesajla Kimlik Doğrulama ve Kanal Ayrımı</h3>
+    <p>
+      Tarayıcı <code>WebSocket</code> API'si özel <code>Authorization</code> başlığı göndermeyi desteklemez; JWT'yi <code>?token=...</code> ile URL'e koymak ise anahtarı erişim loglarına ve
+      tarayıcı geçmişine düz metin sızdırır. Bunun yerine bağlantı açıldıktan hemen sonra uygulama katmanında <code>{"tip": "kimlik", "token": "..."}</code> mesajı zorunlu tutulmuş,
+      geçersiz token veya şemada soket yöneticiye kaydedilmeden <code>4401</code> koduyla kapatılmıştır. Ayrıca genel nüsha durumu kanalı (<code>/ws/kitaplar/{id}</code>) ile kullanıcıya
+      özel rezervasyon bildirim kanalı (<code>/ws/bildirimler</code>) ayrılarak bildirimlerin yalnızca ilgili üyenin açık sekmelerine gitmesi sağlanmıştır.
+    </p>
+  </div>
+
+  <div class="karar-karti">
+    <h3>Karar 3: ORM / Pydantic (<code>to_camel</code>) Ayrımı ve Servis Katmanı Soyutlaması</h3>
+    <p>
+      SQLAlchemy modelleri (<code>orm_modeller.py</code>) doğrudan serileştirilmeyip her kaynak için ayrı girdi/çıktı Pydantic şemaları (<code>modeller.py</code>) tanımlanmıştır.
+      Bu sayede hem <code>sifre_ozeti</code> gibi hassas sütunların dışarı sızması yapısal olarak imkânsız kılınmış hem de <code>alias_generator=to_camel</code> ile Python'da
+      <code>snake_case</code>, JSON/TypeScript tarafında <code>camelCase</code> standartları korunmuştur.
+    </p>
+  </div>
+
+  <div class="karar-karti">
+    <h3>Karar 4: Dıştan İçe Güvenlik Middleware Sıralaması ve Tehdit Modeli (E3)</h3>
+    <p>
+      Starlette mimarisinde en son eklenen middleware en dışta çalışır. <code>IstekGunlukMiddleware</code> en dış katmana yerleştirilerek gövde sınırı (<code>413</code>), hız sınırı (<code>429</code>)
+      veya kimlik hatası (<code>401</code>) ile reddedilenler dahil her isteğin <code>X-Request-Id</code> alması ve şifre/kullanıcı adı sızdırmadan loglanması güvenceye alınmıştır:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 23%;">Tehdit Kategorisi</th>
+          <th style="width: 24%;">Saldırı Yüzeyi</th>
+          <th>Uygulanan Savunma Mekanizması</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Kaba Kuvvet (Brute Force)</strong></td><td><code>POST /auth/token</code></td><td>Sabit pencere hız sınırlayıcı (IP başına 60 sn / 5 deneme → <code>429 Retry-After</code>) ve <code>bcrypt</code>.</td></tr>
+        <tr><td><strong>IDOR / Yetki Aşımı (OWASP A01)</strong></td><td><code>/oduncler/{id}</code>, <code>/rezervasyonlar/{id}</code></td><td>Kullanıcı ID'si istemci gövdesinden değil JWT <code>sub</code> alanından alınır; sahiplik kontrolü <code>403</code> döner.</td></tr>
+        <tr><td><strong>SQL Enjeksiyonu (OWASP A03)</strong></td><td><code>?q=</code>, <code>?kategori=</code>, <code>?sirala=</code></td><td>SQLAlchemy parametreli <code>where()</code> sorguları ve <code>SIRALAMA_ALANLARI</code> sütun beyaz listesi.</td></tr>
+        <tr><td><strong>XSS ve Clickjacking</strong></td><td>Metin girdileri, tarayıcı çerçevesi</td><td>React JSX kaçışlaması + <code>CSP (frame-ancestors 'none')</code>, <code>X-Frame-Options: DENY</code>, <code>nosniff</code>.</td></tr>
+        <tr><td><strong>Kaynak Tüketimi (DoS)</strong></td><td>Büyük gövdeler ve liste sorguları</td><td><code>GovdeSiniriMiddleware</code> (1 MB → <code>413</code>), <code>boyut ≤ 100</code> ve <code>q ≤ 100</code> karakter sınırı (<code>422</code>).</td></tr>
+        <tr><td><strong>Bilgi/Hata Sızıntısı</strong></td><td>Beklenmeyen istisnalar ve loglar</td><td><code>genel_500_isleyici</code> sabit mesaj döner (traceback gizlenir); loglarda şifre ve kullanıcı adı yer almaz.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 6. NUMARALI EKRAN GÖRÜNTÜLERİ -->
+  <h2 class="sayfa-kir">6. Numaralı Uygulama Ekran Görüntüleri</h2>
+  <p>Aşağıdaki numaralı ekran görünümleri uygulamanın beş ana sayfasını ve canlı WebSocket bildirim akışını göstermektedir:</p>
+
+  <div class="ekran-izgara">
+    <!-- Şekil 1 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/?q=Sabahattin&amp;kategori=Roman&amp;sayfa=1</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-nav"><span>Katalog</span><span>Giriş Yap · Kayıt Ol</span></div>
+        <div class="mini-kart" style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Kütüphane Kataloğu</strong>
+          <span>[Sabahattin] <span class="mini-btn-acik">Kategori: Roman ▾</span></span>
+        </div>
+        <div class="mini-kart-grid">
+          <div class="mini-kart">
+            <strong>Kürk Mantolu Madonna</strong><br/>Sabahattin Ali · 1943<br/>
+            <span style="color:#64748b;">ISBN: 9789753638029 · Müsait: 2/2</span><br/>
+            <span class="mini-btn-acik" style="margin-top:3px;">Detay ve Nüshalar</span>
+          </div>
+          <div class="mini-kart">
+            <strong>Tutunamayanlar</strong><br/>Oğuz Atay · 1972<br/>
+            <span style="color:#64748b;">ISBN: 9789754700114 · Müsait: 0/1</span><br/>
+            <span class="mini-btn-acik" style="margin-top:3px;">Detay</span> <span class="mini-btn">Rezerve Et</span>
+          </div>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 1:</strong> Ana Katalog Sayfası (Dinamik kategori, <code>?q=</code> araması ve sayfalama)</div>
+    </div>
+
+    <!-- Şekil 2 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/kitaplar/2</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-nav"><span>← Kataloğa Dön</span><span>Ziyaretçi / Üye Görünümü</span></div>
+        <div class="mini-kart">
+          <div style="display:flex; justify-content:space-between;">
+            <div><strong>Tutunamayanlar</strong> — Oğuz Atay</div>
+            <span class="mini-btn">Rezerve Et</span>
+          </div>
+          <span style="color:#64748b;">ISBN: 9789754700114 · Raf: EDB-A18 · Müsait: 0 / 2</span>
+        </div>
+        <div class="mini-kart">
+          <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+            <strong>Nüsha Durumları (5'erli Sayfalama)</strong>
+            <span>[Barkod ara...] [Tüm Durumlar ▾]</span>
+          </div>
+          <table class="mini-tablo">
+            <tr><th>ID</th><th>Barkod</th><th>Durum</th></tr>
+            <tr><td>#3</td><td>KTP-2001</td><td><span class="rozet-sari">Ödünçte</span></td></tr>
+            <tr><td>#6</td><td>KTP-2002</td><td><span class="rozet-kirmizi">Kayıp</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 2:</strong> Kitap Detay Sayfası ve Barkod Aramalı Nüsha Durumları Tablosu</div>
+    </div>
+
+    <!-- Şekil 3 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/giris  (ve /kayit)</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-nav"><span>Katalog</span><span>Giriş Yap · Kayıt Ol</span></div>
+        <div class="mini-kart" style="max-width: 78%; margin: 0 auto;">
+          <div style="display:flex; gap:4px; margin-bottom:5px;">
+            <span class="mini-btn" style="flex:1; text-align:center;">Giriş Yap</span>
+            <span class="mini-btn-acik" style="flex:1; text-align:center;">Kayıt Ol</span>
+          </div>
+          <div>Kullanıcı Adı: <code>uye1</code></div>
+          <div style="margin:3px 0;">Şifre: <code>••••••••</code></div>
+          <span class="mini-btn" style="width:100%; text-align:center; margin-top:3px;">Giriş Yap</span>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 3:</strong> Giriş ve Kayıt Sayfaları (OAuth2 Form Akışı ve Hız Sınırı Uyarısı)</div>
+    </div>
+
+    <!-- Şekil 4 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/hesabim</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-nav"><span>Katalog · Hesabım</span><span><span class="rozet-yesil">uye</span> Çıkış</span></div>
+        <div class="mini-kart">
+          <strong>Ödünçlerim</strong>
+          <table class="mini-tablo">
+            <tr><th>ID</th><th>Nüsha</th><th>Son İade</th><th>Durum</th><th>Süre Uzatma</th></tr>
+            <tr style="background:#fff5f5;"><td>#1</td><td>#3</td><td>2026-12-20</td><td><span class="rozet-kirmizi">Gecikmiş!</span></td><td><span class="mini-btn-acik">+7 Gün Uzat</span></td></tr>
+            <tr><td>#2</td><td>#1</td><td>2027-01-16</td><td><span class="rozet-sari">Aktif</span></td><td>1 kez uzatıldı</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 4:</strong> Üye Hesabım Sayfası (Gecikmiş Vurgusu ve +7 Gün Süre Uzatma)</div>
+    </div>
+
+    <!-- Şekil 5 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/hesabim  (WebSocket: /ws/bildirimler)</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-banner">
+          <strong>Rezervasyonunuz Hazır!</strong> "Tutunamayanlar" kitabı iade edildi ve sizin için ayrıldı.
+        </div>
+        <div class="mini-kart">
+          <strong>Rezervasyonlarım</strong>
+          <table class="mini-tablo">
+            <tr><th>ID</th><th>Kitap</th><th>Durum</th><th>İşlem</th></tr>
+            <tr><td>#1</td><td>#2 — Tutunamayanlar</td><td><span class="rozet-yesil">Hazır (Teslim Alabilirsiniz!)</span></td><td><span class="rozet-kirmizi">İptal Et</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 5:</strong> İade Sonrası Üyenin Açık Sekmesine Düşen Canlı WebSocket Bildirimi (E1)</div>
+    </div>
+
+    <!-- Şekil 6 -->
+    <div class="ekran-cerceve">
+      <div class="tarayici-cubuk">
+        <span class="noktalar"><span class="nokta"></span><span class="nokta"></span><span class="nokta"></span></span>
+        <span class="url-kutu">http://localhost:5173/kutuphaneci</span>
+      </div>
+      <div class="ekran-icerik">
+        <div class="mini-nav"><span>Katalog · Hesabım · Kütüphaneci Paneli</span><span><span class="rozet-sari">kutuphaneci</span></span></div>
+        <div class="mini-kart-grid">
+          <div class="mini-kart"><strong>Barkodla Ödünç Ver</strong><br/>Barkod: <code>KTP-1001</code> · Üye ID: <code>2</code> <span class="mini-btn">Ver</span></div>
+          <div class="mini-kart"><strong>Kitap / Nüsha Yönetimi</strong><br/>Ekle · Düzenle · Sil · <code>Kayıp İşaretle</code></div>
+        </div>
+        <div class="mini-kart">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>Gecikmiş Ödünçler (?gecikmis=true)</strong>
+            <span>Sayfa 1 / 1 (5'erli)</span>
+          </div>
+          <table class="mini-tablo">
+            <tr style="background:#fff5f5;"><td>#1</td><td>Nüsha #3</td><td>#2 (uye1)</td><td><span class="rozet-kirmizi">Gecikmiş</span></td><td><span class="mini-btn">İade Al</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="sekil-altyazi"><strong>Şekil 6:</strong> Kütüphaneci Paneli (Barkodla Ödünç, Nüsha Yönetimi ve Gecikmiş Filtresi)</div>
+    </div>
+  </div>
+
+  <!-- 7. TEST ÖZETİ -->
+  <h2>7. Test Özeti</h2>
+  <p>
+    Arka uç doğrulaması <code>FastAPI TestClient</code> ve her testte sıfırlanan <code>:memory:</code> SQLite (<code>StaticPool</code>) ile çalışan
+    <strong>13 test dosyası ve 86 otomatik pytest testinden</strong> oluşur. Arka plan bildirim yan etkileri <code>tmp_path</code> ile izole edilmiş,
+    gerçek dosya kilidi yarışı ise <code>test_esz_zamanli.py</code> içinde ayrı bir SQLite dosyası ve <code>ThreadPoolExecutor</code> ile doğrulanmıştır.
+    Ön yüzde <code>npx tsc --noEmit</code> ve <code>npm run build</code> sıfır hata ile geçmektedir.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 26%;">Test Modülü</th>
+        <th class="ortala" style="width: 9%;">Adet</th>
+        <th>Doğrulanan İş Kuralları ve Güvenlik Kontrolleri</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>test_auth.py</code></td><td class="ortala">10</td><td>Kayıt (<code>201</code>/<code>409</code>), şifre 8–72 bayt sınırı (<code>422</code>), OAuth2 giriş (<code>200</code>/<code>401</code>), şifre sızdırmama, süresi dolmuş JWT (<code>401</code>).</td></tr>
+      <tr><td><code>test_yetki.py</code></td><td class="ortala">16</td><td>Herkese açık okuma rotaları, 12 yönetim rotası için parametrik <code>401</code> (tokensiz) ve <code>403</code> (üye) matrisi, sahiplik kontrolleri.</td></tr>
+      <tr><td><code>test_kitaplar.py</code></td><td class="ortala">13</td><td>Kitap/nüsha CRUD, dinamik kategoriler, <code>?q=</code> araması, <code>?sirala=</code>, sayfalama, ISBN/barkod çakışması (<code>409</code>), <code>kayip</code> nüsha ve cascade silme.</td></tr>
+      <tr><td><code>test_oduncler.py</code></td><td class="ortala">11</td><td>14 gün ödünç ve iade, kısmi indeks (iade sonrası yeniden ödünç), 3 kitap sınırı (<code>409</code>), barkodla ödünç, <code>?gecikmis=true</code>, +7 gün süre uzatma.</td></tr>
+      <tr><td><code>test_rezervasyonlar.py</code></td><td class="ortala">9</td><td>Rezervasyon oluşturma, rafta nüsha varken <code>409</code>, çift sıra <code>409</code>, iptal, tekrar rezerve etme ve iadede sıradaki kaydın <code>hazir</code> olması.</td></tr>
+      <tr><td><code>test_ws.py</code></td><td class="ortala">7</td><td>Ödünç/iade/barkod nüsha yayınları, <code>/ws/bildirimler</code> canlı <code>rezervasyon_hazir</code> bildirimi, <code>4401</code> kimlik reddi ve kanal izolasyonu.</td></tr>
+      <tr><td><code>test_saldiri.py</code></td><td class="ortala">6</td><td>IDOR (<code>403</code>), XSS düz metin saklama, SQLi veri sızdırmazlığı, <code>?boyut=1000</code> ve <code>?q=</code> (&gt;100 karakter) <code>422</code> sınırları.</td></tr>
+      <tr><td><code>test_basliklar</code>, <code>cors</code>, <code>gunluk</code>, <code>bildirim</code>, <code>hiz_siniri</code>, <code>esz_zamanli</code></td><td class="ortala">14</td><td>6 güvenlik başlığı, <code>413</code> gövde sınırı, <code>500</code> traceback gizleme, CORS, <code>X-Request-Id</code> ve şifresiz log, <code>BackgroundTasks</code>, <code>429</code> hız sınırı, eşzamanlı yarış (<code>[201, 409]</code>).</td></tr>
+      <tr><td><strong>TOPLAM</strong></td><td class="ortala"><strong>86</strong></td><td><strong>Tüm testler başarılı (<code>86 passed</code>) · Ön yüz <code>tsc --noEmit</code> ve <code>vite build</code> hatasız</strong></td></tr>
+    </tbody>
+  </table>
+
+  <!-- 8. KAYNAKLAR VE YZ KULLANIMI -->
+  <h2>8. Kaynaklar ve Yapay Zekâ (YZ) Kullanımı</h2>
+  <p>
+    <strong>Kaynaklar:</strong> (1) IST4017 Web Programlama Ders Notları ve Hafta 6–14 Kod Örnekleri, KTÜ;
+    (2) FastAPI Dokümantasyonu — OAuth2 JWT, WebSockets, BackgroundTasks (<code>fastapi.tiangolo.com</code>);
+    (3) SQLAlchemy 2.0 Dokümantasyonu — Declarative ORM &amp; SQLite Partial Indexes (<code>docs.sqlalchemy.org</code>);
+    (4) Pydantic v2 &amp; React 19 Resmi Dokümantasyonları (<code>docs.pydantic.dev</code>, <code>react.dev</code>);
+    (5) OWASP Top 10 Güvenlik Rehberi (<code>owasp.org</code>).
+  </p>
+
+  <h3>Yapay Zekâ Kullanım Beyanı</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 19%;">Araç</th>
+        <th style="width: 33%;">Ne için?</th>
+        <th style="width: 24%;">Etkilenen dosyalar</th>
+        <th style="width: 24%;">Nasıl doğrulandı?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Google Gemini (Antigravity)</td>
+        <td><code>kayip</code> nüsha durumu, nüsha düzenleme/silme, dinamik kategoriler, <code>?gecikmis=true</code> filtresi ve +7 gün süre uzatma iş kurallarının geliştirilmesi</td>
+        <td><code>sunucu/app/modeller.py</code>, <code>orm_modeller.py</code>, <code>depo.py</code>, <code>rotalar/kitaplar.py</code>, <code>rotalar/oduncler.py</code></td>
+        <td><code>pytest -v</code> (<code>test_kitaplar.py</code>, <code>test_oduncler.py</code>) ve <code>/docs</code> üzerinden elle deneme</td>
+      </tr>
+      <tr>
+        <td>Google Gemini (Antigravity)</td>
+        <td>İade sonrası sıradaki rezervasyonun <code>hazir</code> yapılması ve kullanıcı bazlı <code>/ws/bildirimler</code> canlı WebSocket kanalının kurulması</td>
+        <td><code>sunucu/app/ws/yonetici.py</code>, <code>ws/rotalar.py</code>, <code>istemci/src/hooks/useBildirimSocket.ts</code>, <code>App.tsx</code></td>
+        <td><code>test_ws.py</code>, <code>test_rezervasyonlar.py</code> ve iki tarayıcı oturumunda canlı iade testi</td>
+      </tr>
+      <tr>
+        <td>Google Gemini (Antigravity)</td>
+        <td>Ön yüzün 5 sayfalık React Router yapısına ayrılması, 5'erli tablo sayfalama ve barkod/metin arama filtrelerinin yazılması</td>
+        <td><code>istemci/src/pages/*.tsx</code>, <code>istemci/src/api/*.ts</code>, <code>types.ts</code>, <code>App.css</code></td>
+        <td><code>npx tsc --noEmit</code>, <code>npm run lint</code>, <code>npm run build</code> ve arayüzde uçtan uca kontrol</td>
+      </tr>
+      <tr>
+        <td>Google Gemini (Antigravity)</td>
+        <td>Yetki matrisi, kısmi indeks, saldırı senaryoları ve <code>tmp_path</code> izolasyonu ile pytest paketinin 86 teste çıkarılması; README ve rapor şablonu</td>
+        <td><code>sunucu/tests/*.py</code>, <code>pytest.ini</code>, <code>README.md</code>, <code>rapor/*</code></td>
+        <td><code>pytest -v</code> (86/86 başarılı çıktı) ve kod/şema incelemesi</td>
+      </tr>
+    </tbody>
+  </table>
+
+</body>
+</html>

@@ -20,4 +20,5 @@ dist/
 
 # IDE
 .idea
+.vscode
 
