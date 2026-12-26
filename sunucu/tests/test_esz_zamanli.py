@@ -1,4 +1,4 @@
-﻿"""Aynı nüshaya yapılan ödünç denemelerinin transaction/kilit korumasını test eder."""
+"""Aynı nüshaya yapılan ödünç denemelerinin transaction/kilit korumasını test eder."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -15,6 +15,48 @@ from app.veritabani import Base, get_db, sqlite_yazma_kilidi_uygula
 
 def _yetkili_baslik(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_ardisik_odunc_409_tek_kayit(
+    client, kutuphaneci_token, kutuphaneci_id, uye_id
+):
+    kitap = client.post(
+        "/kitaplar",
+        json={
+            "baslik": "Ardışık Testi",
+            "yazar": "Yazar",
+            "kategori": "Test",
+            "yayinYili": 2026,
+            "isbn": "9780000000998",
+            "rafKodu": "T-000",
+        },
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    nusha = client.post(
+        f"/kitaplar/{kitap['id']}/nushalar",
+        json={"barkod": "BRK-SEQ"},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+
+    ilk = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert ilk.status_code == 201
+
+    ikinci = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert ikinci.status_code == 409
+    assert "Nüsha rafta değil" in ikinci.json()["detail"]
+
+    oduncler = client.get(
+        "/oduncler", headers=_yetkili_baslik(kutuphaneci_token)
+    ).json()
+    assert len(oduncler) == 1
 
 
 def test_esz_zamanli_odunc_threading(tmp_path):
@@ -88,10 +130,17 @@ def test_esz_zamanli_odunc_threading(tmp_path):
                 )
 
             with ThreadPoolExecutor(max_workers=2) as havuz:
-                c1 = havuz.submit(odunc_al, uye_1_id).result()
-                c2 = havuz.submit(odunc_al, kutuphaneci_id).result()
+                g1 = havuz.submit(odunc_al, uye_1_id)
+                g2 = havuz.submit(odunc_al, kutuphaneci_id)
+                c1 = g1.result()
+                c2 = g2.result()
+
+            tum_oduncler = istemci.get(
+                "/oduncler", headers=_yetkili_baslik(kutuphaneci_token)
+            ).json()
     finally:
         app.dependency_overrides.pop(get_db, None)
         engine.dispose()
 
     assert sorted([c1.status_code, c2.status_code]) == [201, 409]
+    assert len(tum_oduncler) == 1

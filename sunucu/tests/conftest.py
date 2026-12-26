@@ -1,4 +1,4 @@
-﻿"""Ortak pytest fixture'ları — her test temiz, :memory: bir SQLite veritabanıyla başlar."""
+"""Ortak pytest fixture'ları — her test temiz, :memory: bir SQLite veritabanıyla başlar."""
 
 from datetime import datetime
 from pathlib import Path
@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.ayarlar import get_ayarlar
 from app.guvenlik import sifre_ozetle, token_uret
 from app.hiz_siniri import hiz_siniri_deposu
 from app.main import app
@@ -31,6 +32,16 @@ def _uretim_veritabani_dosyasini_temizle():
 @pytest.fixture(autouse=True)
 def _hiz_siniri_temizle():
     hiz_siniri_deposu.clear()
+
+
+@pytest.fixture(autouse=True)
+def _bildirim_klasorunu_izole_et(tmp_path, monkeypatch):
+    """Testlerin çalıştırdığı arka plan bildirimlerinin proje kökündeki
+    `bildirimler/` dizinine kalıcı dosya bırakmasını önler; her test kendi
+    izole `tmp_path` alt dizinine yazar."""
+    monkeypatch.setattr(
+        get_ayarlar(), "bildirim_klasoru", str(tmp_path / "bildirimler")
+    )
 
 
 @pytest.fixture

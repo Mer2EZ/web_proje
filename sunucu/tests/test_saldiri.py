@@ -1,4 +1,4 @@
-﻿"""IDOR, XSS, SQLi ve sorgu parametresi sertleştirme testleri."""
+"""IDOR, XSS, SQLi ve sorgu parametresi sertleştirme testleri."""
 
 
 def _yetkili_baslik(token: str) -> dict[str, str]:
@@ -84,9 +84,15 @@ def test_sqli_payload_veri_sizdirmaz(client, kutuphaneci_token):
             headers=_yetkili_baslik(kutuphaneci_token),
         )
 
-    cevap = client.get("/kitaplar", params={"kategori": "Roman' OR '1'='1"})
-    assert cevap.status_code == 200
-    assert cevap.json() == []
+    cevap_kategori = client.get(
+        "/kitaplar", params={"kategori": "Roman' OR '1'='1"}
+    )
+    assert cevap_kategori.status_code == 200
+    assert cevap_kategori.json() == []
+
+    cevap_arama = client.get("/kitaplar", params={"q": "' OR 1=1 --"})
+    assert cevap_arama.status_code == 200
+    assert cevap_arama.json() == []
 
 
 def test_boyut_siniri_asimi_422(client):
