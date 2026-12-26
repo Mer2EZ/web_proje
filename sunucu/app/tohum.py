@@ -1,4 +1,9 @@
-﻿from datetime import datetime, timedelta
+﻿"""
+Örnek kütüphane verisi yükleyen kod.
+Çalıştırma: `python -m app.tohum` (proje kökünden, .venv etkinken).
+"""
+
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
@@ -8,6 +13,9 @@ from app.veritabani import Base, SessionLocal, engine
 
 
 def ornek_veri_yukle() -> None:
+    """
+    Veritabanı BOŞSA birkaç örnek kitap/nüsha VE bir yönetici + bir müşteri hesabı ekler.
+    """
     db = SessionLocal()
     try:
         if db.execute(select(KitapDB)).scalars().first() is not None:
@@ -58,8 +66,9 @@ def ornek_veri_yukle() -> None:
             raf_kodu="BLM-C04",
         )
         db.add_all([k1, k2, k3])
-        db.flush()
+        db.flush() # id'lerin atanması için commit beklemeden flush yeterli
 
+        # gecikme durumunu kontrol için eklenen gecikmiş ödünç kitap
         n_gecikmis = NushaDB(kitap_id=k2.id, barkod="KTP-2001", durum="oduncte")
         db.add_all([
             NushaDB(kitap_id=k1.id, barkod="KTP-1001", durum="rafta"),

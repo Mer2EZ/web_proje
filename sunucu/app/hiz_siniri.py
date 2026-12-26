@@ -1,13 +1,37 @@
-﻿import time
+﻿"""
+Sabit pencere (fixed window) hız sınırlayıcı.
+
+KARAR: 'slowapi' (PyPI, güncel sürüm '0.1.10') GİBİ hazır bir paket
+DEĞİL, kendi 'Depends' fonksiyonunuz. Sınırlama bir middleware DEĞİL,
+yalnızca '/auth/token' rotasına bağlı bir bağımlılıktır — yalnız BU rota
+kaba kuvvete AÇIKTIR, global bir middleware HER isteği gereksiz yere
+YAVAŞLATIRDI.
+
+İPUCU: bu sözlük TEK bir süreç İÇİNDE bellekte tutulur; birden fazla
+konteyner/süreç çalıştırılsaydı her sürecin KENDİ sayacı olurdu
+ve sınırlama tutarsız hâle gelirdi — gerçek bir üretim sisteminde bu
+sayaç paylaşılan bir depoda (ör. Redis) tutulur; bu, bu dersin kapsamı
+dışındadır.
+"""
+
+import time
 
 from fastapi import HTTPException, Request, status
 
 from app.ayarlar import get_ayarlar
 
+# anahtar: istemci IP'si; değer: (pencerede yapılan deneme sayısı,
+# pencerenin başladığı zaman damgası [time.time()]).
 hiz_siniri_deposu: dict[str, tuple[int, float]] = {}
 
 
 def hiz_sinirlayici(request: Request) -> None:
+    """
+    '/auth/token' rotasına 'Depends(hiz_sinirlayici)' ile bağlanır.
+
+    Mevcut zamanı kontrol eder; pencere DOLMUŞSA sayacı SIFIRLAR; sınır
+    AŞILMIŞSA '429' fırlatır (bir 'Retry-After' başlığıyla birlikte).
+    """
     ayarlar = get_ayarlar()
     anahtar = request.client.host if request.client else "bilinmeyen"
     simdi = time.time()

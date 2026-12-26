@@ -1,4 +1,13 @@
-﻿from datetime import datetime, timedelta
+﻿"""
+SQLAlchemy tabanlı depo.
+
+Hf.6-7'nin 'dict' tabanlı 'Depo'sunun YERİNE geçer; rota fonksiyonlarının
+gördüğü ARAYÜZ (metot adları/imzaları) DEĞİŞMEZ — DEĞİŞEN yalnızca
+metotların İÇİNİN artık bir veritabanı 'Session'ı KULLANMASIDIR ("iyi bir
+API sözleşmesi deponun NASIL çalıştığını GİZLER").
+"""
+
+from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import HTTPException
@@ -17,9 +26,14 @@ from app.modeller import (
 )
 from app.orm_modeller import KitapDB, KullaniciDB, NushaDB, OduncDB, RezervasyonDB
 
+# Ödünç alınan kitabın gecikmeye düşme ve maksimum alınabilecek kitap sınırı
 ODUNC_SURESI_GUN = 14
 MAX_AKTIF_ODUNC = 3
 
+# '?sirala=' sorgu parametresinin ULAŞABİLECEĞİ TEK yol bu sözlüktür; bir
+# kullanıcı girdisi ('sirala=<herhangi_bir_metin>') HİÇBİR ZAMAN doğrudan
+# 'order_by()'a bir ham string olarak GEÇİRİLMEZ; yalnızca bu ÖNCEDEN
+# tanımlı sütun nesnelerinden BİRİ seçilebilir.
 SIRALAMA_ALANLARI: dict[str, InstrumentedAttribute] = {
     "baslik": KitapDB.baslik,
     "yazar": KitapDB.yazar,
@@ -28,6 +42,7 @@ SIRALAMA_ALANLARI: dict[str, InstrumentedAttribute] = {
 
 
 class KutuphaneServisi:
+    # kayıtları bir SQLAlchemy 'Session'ı üzerinden yönetir.
     def __init__(self, db: Session) -> None:
         self.db = db
 
@@ -70,6 +85,11 @@ class KutuphaneServisi:
         kategori: str | None = None,
         sirala: Literal["baslik", "yazar", "yayin_yili"] = "baslik",
     ) -> list[Kitap]:
+        """
+        'SIRALAMA_ALANLARI[sirala]': HİÇBİR ham string 'order_by()'a
+        GEÇİRİLMEZ; 'sirala' zaten 'Literal["baslik", "yazar", "yayin_yili"]' tip
+        kısıtıyla sınırlanmıştır, bu sözlük ikinci bir beyaz liste katmanıdır.
+        """
         stmt = select(KitapDB).order_by(SIRALAMA_ALANLARI[sirala])
         if q:
             desen = f"%{q.strip()}%"
@@ -100,6 +120,15 @@ class KutuphaneServisi:
         return self._kitap_semasi(kitap_db)
 
     def kitap_sil(self, kitap_id: int) -> str:
+        """
+        Kitabı SİLER (cascade) ya da neden silinemediğini bildirir.
+
+        Dönüş: '"silindi"' | '"bulunamadi"' | '"aktif_odunc_var"'. Bağlı
+        nüshalardan HERHANGİ BİRİNİN aktif ('durum='oduncte'') bir
+        ödünç varsa silme REDDEDİLİR; yoksa 'relationship'teki
+        'cascade="all, delete-orphan"' sayesinde bağlı TÜM nüshalar (ve
+        varsa iade edilmiş ödünçler) OTOMATİK olarak kademeli silinir.
+        """
         kitap_db = self.db.get(KitapDB, kitap_id)
         if kitap_db is None:
             return "bulunamadi"

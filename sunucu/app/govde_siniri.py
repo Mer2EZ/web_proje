@@ -1,4 +1,14 @@
-﻿from starlette.middleware.base import BaseHTTPMiddleware
+﻿"""
+İstek gövdesi boyut sınırı — GLOBAL bir middleware.
+
+Bu bir SQL enjeksiyonu değildir ama bir kaynak tüketimi (DoS'a yaklaşan)
+riskidir: büyük bir JSON gövdesi sunucunun belleğini gereksiz yere
+tüketir. Bu, tüm rotalara uygulanır (kaynak tüketimi TÜM uç noktalar
+için geçerli bir endişedir) — Ünite 3'ün '?boyut=' üst sınırı gibi,
+bu da aynı "kaynak tüketimi sertleştirmesi" temasının bir başka örneğidir.
+"""
+
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -6,6 +16,10 @@ from app.ayarlar import get_ayarlar
 
 
 class GovdeSiniriMiddleware(BaseHTTPMiddleware):
+    """
+    'Content-Length' başlığını (gövde HENÜZ okunmadan) kontrol eder;
+    sınırı aşan istekleri gövdeyi hiç okumadan '413' ile reddeder.
+    """
     async def dispatch(self, request: Request, call_next) -> Response:
         ayarlar = get_ayarlar()
         icerik_uzunlugu = request.headers.get("content-length")

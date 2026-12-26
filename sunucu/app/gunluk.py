@@ -1,4 +1,14 @@
-﻿import json
+﻿"""
+Yapılandırılmış (JSON) günlükleme + istek kimliği (request id).
+
+Her günlük satırı tek satırlık bir JSON nesnesidir.
+NE loglanır: yol, metot, durum kodu, süre, istek kimliği, (varsa)
+kullanıcının SAYISAL kimliği.
+ASLA loglanMAZ: şifre, JWT token'ın kendisi, kişisel veri (kullanıcı adı/e-posta) —
+KVKK/GDPR'nin kişisel verinin gereksiz yere saklanmaması ilkesiyle doğrudan ilgilidir.
+"""
+
+import json
 import logging
 import time
 import uuid
@@ -7,6 +17,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+"""
+LogRecord'ın KENDİ, 'logging' modülünün her kayda otomatik eklediği
+alanları — bunlar günlük satırına TEKRAR yazılmaz, yalnızca 'extra='
+ile EKLENEN alanlar (istek_id, yol, durum_kodu, event, ...) satıra geçer.
+"""
 _STANDART_LOG_ALANLARI = frozenset(
     logging.LogRecord(
         "", logging.INFO, "", 0, "", (), None
@@ -15,6 +30,7 @@ _STANDART_LOG_ALANLARI = frozenset(
 
 
 class JSONFormatter(logging.Formatter):
+    # Her log kaydını tek satırlık bir JSON nesnesine çevirir.
     def format(self, kayit: logging.LogRecord) -> str:
         satir: dict[str, object] = {
             "zaman": self.formatTime(kayit, "%Y-%m-%dT%H:%M:%S"),
@@ -28,6 +44,10 @@ class JSONFormatter(logging.Formatter):
 
 
 def gunlukleyiciyi_kur() -> logging.Logger:
+    """
+    'kutuphane_sistemi' adlı logger'ı JSON formatlayıcıyla, konsola (stdout)
+    yazacak biçimde BİR KEZ kurar (üretimde bu çıktı bir dosyaya/merkezi
+    bir günlük toplayıcıya yönlendirilir, bkz. brif)."""
     logger = logging.getLogger("kutuphane_sistemi")
     if not logger.handlers:
         isleyici = logging.StreamHandler()
@@ -42,6 +62,12 @@ logger = gunlukleyiciyi_kur()
 
 
 class IstekGunlukMiddleware(BaseHTTPMiddleware):
+    """
+    Her isteğe bir 'istek_id' atar (istemci 'X-Request-Id' göndermemişse
+    'uuid4' üretir), bu kimliği cevap başlığında GERİ döner; isteği
+    'INFO', '401'/'403'/'429' gibi durumları 'WARNING' + 'event:
+    "guvenlik_olayi"' alanıyla günlükler.
+    """
     async def dispatch(self, request: Request, call_next) -> Response:
         istek_id = request.headers.get("x-request-id", str(uuid.uuid4()))
         baslangic = time.perf_counter()
