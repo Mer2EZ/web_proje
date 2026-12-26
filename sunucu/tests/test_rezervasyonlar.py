@@ -262,3 +262,65 @@ def test_rezervasyon_listeleme_benim_ve_tumu(
     )
     assert client.get("/rezervasyonlar").status_code == 401
     assert client.get("/rezervasyonlar/benim").status_code == 401
+
+
+def test_iade_sonrasi_siradaki_rezervasyon_hazir_olur(
+    client, kutuphaneci_token, kutuphaneci_id, uye_token, uye_id
+):
+    kitap, nusha = _kitap_ve_nusha_olustur(
+        client, kutuphaneci_token, isbn="9780000000708", barkod="BRK-REZ-8"
+    )
+    odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+
+    client.post(
+        "/auth/kayit",
+        json={
+            "kullaniciAdi": "uye_siradaki_2",
+            "eposta": "uye_s2@ktu.edu.tr",
+            "sifre": "gizli-sifre-2",
+        },
+    )
+    uye2_token = client.post(
+        "/auth/token",
+        data={"username": "uye_siradaki_2", "password": "gizli-sifre-2"},
+    ).json()["access_token"]
+
+    # Sıraya önce uye1, sonra uye_siradaki_2 girer.
+    rez_1 = client.post(
+        "/rezervasyonlar",
+        json={"kitapId": kitap["id"]},
+        headers=_yetkili_baslik(uye_token),
+    ).json()
+    rez_2 = client.post(
+        "/rezervasyonlar",
+        json={"kitapId": kitap["id"]},
+        headers=_yetkili_baslik(uye2_token),
+    ).json()
+
+    # Kitap iade edildiğinde yalnızca ilk sıradaki (rez_1) 'hazir' olur.
+    client.post(
+        f"/oduncler/{odunc['id']}/iade",
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+
+    tum_rez = client.get(
+        "/rezervasyonlar", headers=_yetkili_baslik(kutuphaneci_token)
+    ).json()
+    durumlar = {r["id"]: r["durum"] for r in tum_rez}
+    assert durumlar[rez_1["id"]] == "hazir"
+    assert durumlar[rez_2["id"]] == "bekliyor"
+
+    # Kitap uye1'e ödünç verildiğinde 'hazir' rezervasyon 'tamamlandi' olur.
+    client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    guncel_rez = client.get(
+        "/rezervasyonlar/benim", headers=_yetkili_baslik(uye_token)
+    ).json()
+    assert guncel_rez[0]["durum"] == "tamamlandi"

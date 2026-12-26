@@ -1,4 +1,7 @@
-﻿export type Rol = "uye" | "kutuphaneci";
+export type Rol = "uye" | "kutuphaneci";
+export type NushaDurumu = "rafta" | "oduncte" | "kayip";
+export type OduncDurumu = "aktif" | "iade";
+export type RezervasyonDurumu = "bekliyor" | "hazir" | "iptal" | "tamamlandi";
 
 export interface OturumKullanicisi {
   id: number;
@@ -30,7 +33,7 @@ export interface Nusha {
   id: number;
   kitapId: number;
   barkod: string;
-  durum: string;
+  durum: NushaDurumu;
 }
 
 export interface Odunc {
@@ -40,7 +43,8 @@ export interface Odunc {
   alisTarihi: string;
   sonIadeTarihi: string;
   iadeTarihi: string | null;
-  durum: "aktif" | "iade";
+  durum: OduncDurumu;
+  uzatildi: boolean;
 }
 
 export interface Rezervasyon {
@@ -48,5 +52,12 @@ export interface Rezervasyon {
   kitapId: number;
   kullaniciId: number;
   olusturmaZamani: string;
-  durum: "bekliyor" | "iptal" | "tamamlandi";
+  durum: RezervasyonDurumu;
+}
+
+export interface RezervasyonHazirOlayi {
+  tip: "rezervasyon_hazir";
+  rezervasyonId: number;
+  kitapId: number;
+  kitapBaslik: string;
 }

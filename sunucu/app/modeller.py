@@ -1,4 +1,4 @@
-﻿"""
+"""
 Pydantic Modelleri
 Tüm modeller ortak bir KamelModel taban sınıfından türer: Python
 tarafında alan adları snake_case yazılır, ama JSON'a
@@ -54,9 +54,9 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
-NushaDurumu = Literal["rafta", "oduncte"]
+NushaDurumu = Literal["rafta", "oduncte", "kayip"]
 OduncDurumu = Literal["aktif", "iade"]
-RezervasyonDurumu = Literal["bekliyor", "iptal", "tamamlandi"]
+RezervasyonDurumu = Literal["bekliyor", "hazir", "iptal", "tamamlandi"]
 
 
 class KitapOlustur(TemelSema):
@@ -76,6 +76,11 @@ class Kitap(KitapOlustur):
 
 class NushaOlustur(TemelSema):
     barkod: str = Field(min_length=1, max_length=50)
+
+
+class NushaGuncelle(TemelSema):
+    barkod: str | None = Field(default=None, min_length=1, max_length=50)
+    durum: Literal["rafta", "kayip"] | None = None
 
 
 class Nusha(NushaOlustur):
@@ -100,6 +105,7 @@ class OduncCikti(OduncGirdi):
     son_iade_tarihi: str
     iade_tarihi: str | None = None
     durum: OduncDurumu
+    uzatildi: bool = False
 
 
 class RezervasyonGirdi(TemelSema):

@@ -1,4 +1,4 @@
-﻿"""
+"""
 SQLAlchemy tabanlı depo.
 
 Hf.6-7'nin 'dict' tabanlı 'Depo'sunun YERİNE geçer; rota fonksiyonlarının
@@ -19,6 +19,7 @@ from app.modeller import (
     Kitap,
     KitapOlustur,
     Nusha,
+    NushaGuncelle,
     NushaOlustur,
     OduncCikti,
     OduncGirdi,
@@ -26,8 +27,9 @@ from app.modeller import (
 )
 from app.orm_modeller import KitapDB, KullaniciDB, NushaDB, OduncDB, RezervasyonDB
 
-# Ödünç alınan kitabın gecikmeye düşme ve maksimum alınabilecek kitap sınırı
+# Ödünç alınan kitabın gecikmeye düşme, süre uzatma ve maksimum alınabilecek kitap sınırı
 ODUNC_SURESI_GUN = 14
+UZATMA_SURESI_GUN = 7
 MAX_AKTIF_ODUNC = 3
 
 # '?sirala=' sorgu parametresinin ULAŞABİLECEĞİ TEK yol bu sözlüktür; bir
@@ -161,6 +163,38 @@ class KutuphaneServisi:
             for n in self.db.execute(stmt).scalars().all()
         ]
 
+    def nusha_guncelle(
+        self, kitap_id: int, nusha_id: int, veri: NushaGuncelle
+    ) -> Nusha:
+        nusha = self.db.get(NushaDB, nusha_id)
+        if nusha is None or nusha.kitap_id != kitap_id:
+            raise HTTPException(status_code=404, detail="Nüsha bulunamadı")
+        if veri.durum is not None:
+            if nusha.durum == "oduncte":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Ödünçteki nüshanın durumu değiştirilemez",
+                )
+            nusha.durum = veri.durum
+        if veri.barkod is not None:
+            nusha.barkod = veri.barkod
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            raise HTTPException(status_code=409, detail="Bu barkod zaten kayıtlı") from None
+        self.db.refresh(nusha)
+        return Nusha.model_validate(nusha, from_attributes=True)
+
+    def nusha_sil(self, kitap_id: int, nusha_id: int) -> None:
+        nusha = self.db.get(NushaDB, nusha_id)
+        if nusha is None or nusha.kitap_id != kitap_id:
+            raise HTTPException(status_code=404, detail="Nüsha bulunamadı")
+        if nusha.durum == "oduncte":
+            raise HTTPException(status_code=409, detail="Ödünçteki nüsha silinemez")
+        self.db.delete(nusha)
+        self.db.commit()
+
     def barkod_ile_nusha_getir(self, barkod: str) -> NushaDB | None:
         stmt = select(NushaDB).where(NushaDB.barkod == barkod)
         return self.db.execute(stmt).scalars().first()
@@ -190,6 +224,7 @@ class KutuphaneServisi:
             alis_tarihi=simdi.isoformat(),
             son_iade_tarihi=(simdi + timedelta(days=ODUNC_SURESI_GUN)).isoformat(),
             durum="aktif",
+            uzatildi=False,
         )
         self.db.add(odunc)
         try:
@@ -206,7 +241,7 @@ class KutuphaneServisi:
             raise HTTPException(status_code=404, detail="Nüsha bulunamadı")
         return self.odunc_ver(OduncGirdi(nusha_id=nusha.id, kullanici_id=kullanici_id))
 
-    def iade_al(self, odunc_id: int) -> OduncCikti:
+    def iade_al(self, odunc_id: int) -> tuple[OduncCikti, RezervasyonCikti | None]:
         odunc = self.db.get(OduncDB, odunc_id)
         if odunc is None:
             raise HTTPException(status_code=404, detail="Ödünç kaydı bulunamadı")
@@ -215,8 +250,66 @@ class KutuphaneServisi:
         odunc.durum = "iade"
         odunc.iade_tarihi = datetime.now().isoformat()
         nusha = self.db.get(NushaDB, odunc.nusha_id)
+        siradaki_rez: RezervasyonDB | None = None
         if nusha is not None:
             nusha.durum = "rafta"
+            stmt = (
+                select(RezervasyonDB)
+                .where(
+                    RezervasyonDB.kitap_id == nusha.kitap_id,
+                    RezervasyonDB.durum == "bekliyor",
+                )
+                .order_by(
+                    RezervasyonDB.olusturma_zamani.asc(),
+                    RezervasyonDB.id.asc(),
+                )
+            )
+            siradaki_rez = self.db.execute(stmt).scalars().first()
+            if siradaki_rez is not None:
+                siradaki_rez.durum = "hazir"
+        self.db.commit()
+        self.db.refresh(odunc)
+        hazir_cikti: RezervasyonCikti | None = None
+        if siradaki_rez is not None:
+            self.db.refresh(siradaki_rez)
+            hazir_cikti = RezervasyonCikti.model_validate(
+                siradaki_rez, from_attributes=True
+            )
+        return OduncCikti.model_validate(odunc, from_attributes=True), hazir_cikti
+
+    def sure_uzat(self, odunc_id: int, kullanici: KullaniciDB) -> OduncCikti:
+        odunc = self.db.get(OduncDB, odunc_id)
+        if odunc is None:
+            raise HTTPException(status_code=404, detail="Ödünç kaydı bulunamadı")
+        if odunc.kullanici_id != kullanici.id and kullanici.rol != "kutuphaneci":
+            raise HTTPException(status_code=403, detail="Yetkiniz yok")
+        if odunc.durum != "aktif":
+            raise HTTPException(
+                status_code=409,
+                detail="Yalnızca aktif ödünçlerin süresi uzatılabilir",
+            )
+        if odunc.uzatildi:
+            raise HTTPException(
+                status_code=409,
+                detail="Ödünç süresi yalnızca bir kez uzatılabilir",
+            )
+        nusha = self.db.get(NushaDB, odunc.nusha_id)
+        if nusha is not None:
+            rez_stmt = select(RezervasyonDB).where(
+                RezervasyonDB.kitap_id == nusha.kitap_id,
+                RezervasyonDB.durum.in_(("bekliyor", "hazir")),
+            )
+            if self.db.execute(rez_stmt).scalars().first() is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Kitap için bekleyen rezervasyon bulunduğundan süre uzatılamaz",
+                )
+
+        yeni_son_iade = datetime.fromisoformat(odunc.son_iade_tarihi) + timedelta(
+            days=UZATMA_SURESI_GUN
+        )
+        odunc.son_iade_tarihi = yeni_son_iade.isoformat()
+        odunc.uzatildi = True
         self.db.commit()
         self.db.refresh(odunc)
         return OduncCikti.model_validate(odunc, from_attributes=True)
@@ -225,10 +318,18 @@ class KutuphaneServisi:
         odunc = self.db.get(OduncDB, odunc_id)
         return OduncCikti.model_validate(odunc, from_attributes=True) if odunc else None
 
-    def odunc_listele(self, kullanici_id: int | None = None) -> list[OduncCikti]:
+    def odunc_listele(
+        self, kullanici_id: int | None = None, gecikmis: bool = False
+    ) -> list[OduncCikti]:
         stmt = select(OduncDB)
         if kullanici_id is not None:
             stmt = stmt.where(OduncDB.kullanici_id == kullanici_id)
+        if gecikmis:
+            simdi_iso = datetime.now().isoformat()
+            stmt = stmt.where(
+                OduncDB.durum == "aktif",
+                OduncDB.son_iade_tarihi < simdi_iso,
+            )
         return [
             OduncCikti.model_validate(o, from_attributes=True)
             for o in self.db.execute(stmt).scalars().all()
@@ -246,7 +347,7 @@ class KutuphaneServisi:
         stmt = select(RezervasyonDB).where(
             RezervasyonDB.kitap_id == kitap_id,
             RezervasyonDB.kullanici_id == kullanici_id,
-            RezervasyonDB.durum == "bekliyor",
+            RezervasyonDB.durum.in_(("bekliyor", "hazir")),
         )
         if self.db.execute(stmt).scalars().first() is not None:
             raise HTTPException(status_code=409, detail="Zaten sıradasınız")

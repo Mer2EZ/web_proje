@@ -1,22 +1,17 @@
-﻿# Etkinlik başına aktif WebSocket bağlantılarını tutan bağlantı yöneticisi. TEK bir süreç içinde bellekte çalışı.
+"""Kitap ve kullanıcı başına aktif WebSocket bağlantılarını tutan bağlantı yöneticisi."""
 
 from fastapi import WebSocket
 
 
 class BaglantiYoneticisi:
-    # 'kitap_id -> o kitabı izleyen aktif WebSocket kümesi' eşlemesini tutar.
     def __init__(self) -> None:
         self._baglantilar: dict[int, set[WebSocket]] = {}
+        self._kullanici_baglantilari: dict[int, set[WebSocket]] = {}
 
     def baglan(self, kitap_id: int, websocket: WebSocket) -> None:
-        # Bağlantıyı kümeye ekler; çağrıldığında bağlantı ZATEN 'accept()' edilmiş OLMALIDIR.
         self._baglantilar.setdefault(kitap_id, set()).add(websocket)
 
     def ayril(self, kitap_id: int, websocket: WebSocket) -> None:
-        """
-        Bağlantıyı kümeden çıkarır; küme boş kalırsa sözlükten de
-        silinir (bellekte sonsuza kadar biriken boş kümeler bırakmamak için).
-        """
         kume = self._baglantilar.get(kitap_id)
         if kume is None:
             return
@@ -25,26 +20,42 @@ class BaglantiYoneticisi:
             del self._baglantilar[kitap_id]
 
     async def yayinla(self, kitap_id: int, mesaj: dict) -> None:
-        """
-        O etkinliğin kümesindeki HER bağlantıya 'mesaj'ı gönderir.
-
-        Kopuk bir bağlantıya gönderim BAŞARISIZ olursa (istemci zaten
-        ayrılmış ama sunucu henüz 'WebSocketDisconnect'i YAKALAMAMIŞ
-        olabilir) o bağlantı sessizce kümeden çıkarılır; yayın diğer
-        bağlantılara ULAŞMAYA devam eder.
-        """
         kume = self._baglantilar.get(kitap_id)
         if not kume:
             return
         kopuk_baglantilar: set[WebSocket] = set()
-        for baglanti in kume:
+        for baglanti in list(kume):
             try:
                 await baglanti.send_json(mesaj)
-            except Exception: # noqa: BLE001 (herhangi bir gönderim hatası "kopuk" sayılır)
+            except Exception:  # noqa: BLE001
                 kopuk_baglantilar.add(baglanti)
         for baglanti in kopuk_baglantilar:
             self.ayril(kitap_id, baglanti)
 
-# Modül düzeyinde TEK bir örnek (singleton): hem app/ws/rotalar.py hem
-# app/rotalar/oduncler.py bunu İÇE AKTARIR.
+    def kullanici_baglan(self, kullanici_id: int, websocket: WebSocket) -> None:
+        self._kullanici_baglantilari.setdefault(kullanici_id, set()).add(websocket)
+
+    def kullanici_ayril(self, kullanici_id: int, websocket: WebSocket) -> None:
+        kume = self._kullanici_baglantilari.get(kullanici_id)
+        if kume is None:
+            return
+        kume.discard(websocket)
+        if not kume:
+            del self._kullanici_baglantilari[kullanici_id]
+
+    async def kullaniciya_gonder(self, kullanici_id: int, mesaj: dict) -> None:
+        """Belirli bir kullanıcının açık tüm sekmelerine canlı bildirim gönderir."""
+        kume = self._kullanici_baglantilari.get(kullanici_id)
+        if not kume:
+            return
+        kopuk_baglantilar: set[WebSocket] = set()
+        for baglanti in list(kume):
+            try:
+                await baglanti.send_json(mesaj)
+            except Exception:  # noqa: BLE001
+                kopuk_baglantilar.add(baglanti)
+        for baglanti in kopuk_baglantilar:
+            self.kullanici_ayril(kullanici_id, baglanti)
+
+
 yonetici = BaglantiYoneticisi()

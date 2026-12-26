@@ -1,10 +1,11 @@
-﻿import { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { API_URL } from "../api/istemci";
+import type { NushaDurumu } from "../types";
 
 export interface NushaGuncellendiOlayi {
   tip: "nusha_guncellendi";
   nushaId: number;
-  durum: "oduncte" | "rafta";
+  durum: NushaDurumu;
 }
 
 function wsUrlOlustur(kitapId: number): string {
@@ -19,7 +20,9 @@ export function useKitapSocket(
   onGuncelleme: (olay: NushaGuncellendiOlayi) => void,
 ) {
   const callbackRef = useRef(onGuncelleme);
-  callbackRef.current = onGuncelleme;
+  useEffect(() => {
+    callbackRef.current = onGuncelleme;
+  }, [onGuncelleme]);
 
   useEffect(() => {
     if (!kitapId || !token) return;
@@ -42,7 +45,9 @@ export function useKitapSocket(
           if (
             veri.tip === "nusha_guncellendi" &&
             typeof veri.nushaId === "number" &&
-            (veri.durum === "oduncte" || veri.durum === "rafta")
+            (veri.durum === "oduncte" ||
+              veri.durum === "rafta" ||
+              veri.durum === "kayip")
           ) {
             callbackRef.current(veri as NushaGuncellendiOlayi);
           }
@@ -52,7 +57,6 @@ export function useKitapSocket(
       };
 
       ws.onclose = (event) => {
-        // 4401 = yetkisiz token, yeniden denemeye gerek yok
         if (iptalEdildi || event.code === 4401) return;
         yenidenBaglanTimer = window.setTimeout(baglan, 3000);
       };

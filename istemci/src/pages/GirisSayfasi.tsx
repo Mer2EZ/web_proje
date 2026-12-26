@@ -1,10 +1,15 @@
-﻿import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { girisYap, kayitOl } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 
 export function GirisSayfasi() {
-  const [mod, setMod] = useState<"giris" | "kayit">("giris");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { oturumAc } = useAuth();
+
+  const mod: "giris" | "kayit" =
+    location.pathname === "/kayit" ? "kayit" : "giris";
   const [kullaniciAdi, setKullaniciAdi] = useState("");
   const [eposta, setEposta] = useState("");
   const [sifre, setSifre] = useState("");
@@ -12,8 +17,10 @@ export function GirisSayfasi() {
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
 
-  const { oturumAc } = useAuth();
-  const navigate = useNavigate();
+  function sekmeDegistir(hedefYol: "/giris" | "/kayit") {
+    setHata(null);
+    navigate(hedefYol);
+  }
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
@@ -25,12 +32,24 @@ export function GirisSayfasi() {
       if (mod === "giris") {
         const sonuc = await girisYap(kullaniciAdi, sifre);
         oturumAc(sonuc.access_token);
-        navigate("/panel");
+        const parcalar = sonuc.access_token.split(".");
+        let hedef = "/hesabim";
+        if (parcalar.length === 3) {
+          try {
+            const yuk = JSON.parse(
+              atob(parcalar[1].replace(/-/g, "+").replace(/_/g, "/")),
+            ) as { rol?: string };
+            if (yuk.rol === "kutuphaneci") hedef = "/kutuphaneci";
+          } catch {
+            // Varsayılan hedef kullanılır
+          }
+        }
+        navigate(hedef);
       } else {
         await kayitOl({ kullaniciAdi, eposta, sifre });
         setBilgi("Kayıt oluşturuldu. Şimdi giriş yapabilirsiniz.");
-        setMod("giris");
         setSifre("");
+        navigate("/giris");
       }
     } catch (err) {
       setHata(err instanceof Error ? err.message : "İşlem başarısız.");
@@ -46,20 +65,14 @@ export function GirisSayfasi() {
           <button
             type="button"
             className={mod === "giris" ? "aktif" : ""}
-            onClick={() => {
-              setMod("giris");
-              setHata(null);
-            }}
+            onClick={() => sekmeDegistir("/giris")}
           >
             Giriş Yap
           </button>
           <button
             type="button"
             className={mod === "kayit" ? "aktif" : ""}
-            onClick={() => {
-              setMod("kayit");
-              setHata(null);
-            }}
+            onClick={() => sekmeDegistir("/kayit")}
           >
             Kayıt Ol
           </button>
@@ -71,6 +84,7 @@ export function GirisSayfasi() {
             <input
               required
               minLength={3}
+              maxLength={50}
               value={kullaniciAdi}
               onChange={(e) => setKullaniciAdi(e.target.value)}
             />
@@ -94,6 +108,7 @@ export function GirisSayfasi() {
               required
               type="password"
               minLength={mod === "kayit" ? 8 : 1}
+              maxLength={72}
               value={sifre}
               onChange={(e) => setSifre(e.target.value)}
             />

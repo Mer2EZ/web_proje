@@ -330,3 +330,85 @@ def test_kitap_sil_cascade_204(client, kutuphaneci_token):
     )
     assert silme.status_code == 204
     assert client.get(f"/kitaplar/{kitap_id}/nushalar").status_code == 404
+
+
+def test_nusha_kayip_durumu_barkod_guncelleme_ve_silme(
+    client, kutuphaneci_token, uye_id
+):
+    kitap_id = _kitap_olustur(
+        client, kutuphaneci_token, isbn="9780000000950"
+    ).json()["id"]
+    nusha = client.post(
+        f"/kitaplar/{kitap_id}/nushalar",
+        json={"barkod": "BRK-KAYIP-1"},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+
+    # Kayıp olarak işaretleme: raftaNusha 0'a düşer ve ödünç verilemez.
+    kayip_cevap = client.patch(
+        f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+        json={"durum": "kayip"},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert kayip_cevap.status_code == 200
+    assert kayip_cevap.json()["durum"] == "kayip"
+    assert client.get(f"/kitaplar/{kitap_id}").json()["raftaNusha"] == 0
+
+    kayip_odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert kayip_odunc.status_code == 409
+    assert "Nüsha rafta değil" in kayip_odunc.json()["detail"]
+
+    # Tekrar rafa alma ve barkod güncelleme
+    rafa_al = client.patch(
+        f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+        json={"durum": "rafta", "barkod": "BRK-KAYIP-YENI"},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert rafa_al.status_code == 200
+    assert rafa_al.json()["durum"] == "rafta"
+    assert rafa_al.json()["barkod"] == "BRK-KAYIP-YENI"
+
+    # Ödünçteyken ne durumu değiştirilebilir ne de nüsha silinebilir (409).
+    odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    assert (
+        client.patch(
+            f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+            json={"durum": "kayip"},
+            headers=_yetkili_baslik(kutuphaneci_token),
+        ).status_code
+        == 409
+    )
+    assert (
+        client.delete(
+            f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+            headers=_yetkili_baslik(kutuphaneci_token),
+        ).status_code
+        == 409
+    )
+
+    # İade edildikten sonra nüsha silinebilir (204).
+    client.post(
+        f"/oduncler/{odunc['id']}/iade",
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    sil_cevap = client.delete(
+        f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert sil_cevap.status_code == 204
+    assert client.get(f"/kitaplar/{kitap_id}").json()["toplamNusha"] == 0
+    assert (
+        client.delete(
+            f"/kitaplar/{kitap_id}/nushalar/{nusha['id']}",
+            headers=_yetkili_baslik(kutuphaneci_token),
+        ).status_code
+        == 404
+    )

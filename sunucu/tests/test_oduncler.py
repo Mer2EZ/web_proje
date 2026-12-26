@@ -1,4 +1,8 @@
-"""Ödünç verme, barkodla ödünç, kısmi UNIQUE indeks, iade ve otomatik rezervasyon tamamlama testleri."""
+"""Ödünç verme, barkodla ödünç, kısmi UNIQUE indeks, iade, gecikmiş filtresi, süre uzatma ve rezervasyon tamamlama testleri."""
+
+from datetime import datetime, timedelta
+
+from app.orm_modeller import OduncDB
 
 
 def _yetkili_baslik(token: str) -> dict[str, str]:
@@ -350,3 +354,138 @@ def test_odunc_verilince_bekleyen_rezervasyon_tamamlanir(
     ).json()
     rez_2_durum = next(r["durum"] for r in benim_rez_guncel if r["id"] == rez_2["id"])
     assert rez_2_durum == "tamamlandi"
+
+
+def test_gecikmis_oduncler_filtresi(
+    client, test_db_session_fabrikasi, kutuphaneci_token, uye_id
+):
+    _, nusha_1 = _kitap_ve_nusha_olustur(
+        client, kutuphaneci_token, isbn="9780000000610", barkod="BRK-GEC-1"
+    )
+    _, nusha_2 = _kitap_ve_nusha_olustur(
+        client, kutuphaneci_token, isbn="9780000000611", barkod="BRK-GEC-2"
+    )
+
+    gecikmis_odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha_1["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    client.post(
+        "/oduncler",
+        json={"nushaId": nusha_2["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+
+    db = test_db_session_fabrikasi()
+    try:
+        kayit = db.get(OduncDB, gecikmis_odunc["id"])
+        assert kayit is not None
+        kayit.son_iade_tarihi = (datetime.now() - timedelta(days=3)).isoformat()
+        db.commit()
+    finally:
+        db.close()
+
+    tumu = client.get("/oduncler", headers=_yetkili_baslik(kutuphaneci_token)).json()
+    assert len(tumu) == 2
+
+    sadece_gecikmis = client.get(
+        "/oduncler",
+        params={"gecikmis": True},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    assert len(sadece_gecikmis) == 1
+    assert sadece_gecikmis[0]["id"] == gecikmis_odunc["id"]
+
+
+def test_odunc_sure_uzatma_basarili_ve_kurallar(
+    client, kutuphaneci_token, kutuphaneci_id, uye_token, uye_id
+):
+    kitap, nusha = _kitap_ve_nusha_olustur(
+        client, kutuphaneci_token, isbn="9780000000612", barkod="BRK-UZAT-1"
+    )
+    odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": uye_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    assert odunc["uzatildi"] is False
+    eski_son_iade = datetime.fromisoformat(odunc["sonIadeTarihi"])
+
+    # 1) İlk uzatma başarılı (+7 gün)
+    uzat_cevap = client.post(
+        f"/oduncler/{odunc['id']}/uzat",
+        headers=_yetkili_baslik(uye_token),
+    )
+    assert uzat_cevap.status_code == 200
+    guncel = uzat_cevap.json()
+    assert guncel["uzatildi"] is True
+    yeni_son_iade = datetime.fromisoformat(guncel["sonIadeTarihi"])
+    assert yeni_son_iade - eski_son_iade == timedelta(days=7)
+
+    # 2) İkinci kez uzatma denemesi 409
+    ikinci_uzatma = client.post(
+        f"/oduncler/{odunc['id']}/uzat",
+        headers=_yetkili_baslik(uye_token),
+    )
+    assert ikinci_uzatma.status_code == 409
+    assert "bir kez uzatılabilir" in ikinci_uzatma.json()["detail"]
+
+    # 3) Başkasının ödüncünü uzatma 403, olmayan ödünç 404
+    client.post(
+        "/auth/kayit",
+        json={
+            "kullaniciAdi": "baska_uye",
+            "eposta": "baska@ktu.edu.tr",
+            "sifre": "gizli-sifre-9",
+        },
+    )
+    baska_token = client.post(
+        "/auth/token", data={"username": "baska_uye", "password": "gizli-sifre-9"}
+    ).json()["access_token"]
+    assert (
+        client.post(
+            f"/oduncler/{odunc['id']}/uzat",
+            headers=_yetkili_baslik(baska_token),
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/oduncler/9999/uzat", headers=_yetkili_baslik(uye_token)
+        ).status_code
+        == 404
+    )
+
+    # 4) İade edilmiş ödüncü uzatma 409
+    client.post(
+        f"/oduncler/{odunc['id']}/iade",
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    iade_uzat = client.post(
+        f"/oduncler/{odunc['id']}/uzat",
+        headers=_yetkili_baslik(uye_token),
+    )
+    assert iade_uzat.status_code == 409
+    assert "aktif ödünçlerin" in iade_uzat.json()["detail"]
+
+    # 5) Rezervasyonu olan bir ödünç uzatılamaz (409)
+    yeni_odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    assert (
+        client.post(
+            "/rezervasyonlar",
+            json={"kitapId": kitap["id"]},
+            headers=_yetkili_baslik(uye_token),
+        ).status_code
+        == 201
+    )
+    rezli_uzat = client.post(
+        f"/oduncler/{yeni_odunc['id']}/uzat",
+        headers=_yetkili_baslik(kutuphaneci_token),
+    )
+    assert rezli_uzat.status_code == 409
+    assert "rezervasyon bulunduğundan" in rezli_uzat.json()["detail"]

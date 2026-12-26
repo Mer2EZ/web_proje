@@ -1,0 +1,8 @@
+{
+  "include": ["sunucu"],
+  "exclude": ["sunucu/.venv", "**/__pycache__"],
+  "extraPaths": ["sunucu"],
+  "venvPath": "sunucu",
+  "venv": ".venv",
+  "pythonVersion": "3.11"
+}

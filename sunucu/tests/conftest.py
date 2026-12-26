@@ -1,32 +1,55 @@
 """Ortak pytest fixture'ları — her test temiz, :memory: bir SQLite veritabanıyla başlar."""
 
 from datetime import datetime
+import os
 from pathlib import Path
+import sys
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+SUNUCU_DIZINI = Path(__file__).resolve().parent.parent
+if str(SUNUCU_DIZINI) not in sys.path:
+    sys.path.insert(0, str(SUNUCU_DIZINI))
 
-from app.ayarlar import get_ayarlar
-from app.guvenlik import sifre_ozetle, token_uret
-from app.hiz_siniri import hiz_siniri_deposu
-from app.main import app
-from app.orm_modeller import KullaniciDB
-from app.veritabani import Base, engine as uretim_engine, get_db, sqlite_yazma_kilidi_uygula
+# CI veya .env olmayan ortamlarda da testlerin doğrudan çalışabilmesi için varsayılan anahtar
+os.environ.setdefault("SECRET_KEY", "pytest-gecici-gizli-anahtar-0123456789")
+
+_VARSAYILAN_DB_YOLLARI = (
+    Path("kutuphane.db").resolve(),
+    (SUNUCU_DIZINI / "kutuphane.db").resolve(),
+)
+_ONCEDEN_VAR_OLAN_DBLER = {p for p in _VARSAYILAN_DB_YOLLARI if p.exists()}
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+from app.ayarlar import get_ayarlar  # noqa: E402
+from app.guvenlik import sifre_ozetle, token_uret  # noqa: E402
+from app.hiz_siniri import hiz_siniri_deposu  # noqa: E402
+from app.main import app  # noqa: E402
+from app.orm_modeller import KullaniciDB  # noqa: E402
+from app.veritabani import (  # noqa: E402
+    Base,
+    engine as uretim_engine,
+    get_db,
+    sqlite_yazma_kilidi_uygula,
+)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _uretim_veritabani_dosyasini_temizle():
+    """Testlerden önce mevcut olmayan, yalnızca `app.main` import yan etkisiyle
+    oluşan boş `kutuphane.db` dosyasını oturum sonunda temizler; geliştiricinin
+    önceden tohumladığı veritabanına dokunmaz."""
     yield
     uretim_engine.dispose()
-    db_yolu = Path("kutuphane.db")
-    if db_yolu.exists():
-        try:
-            db_yolu.unlink()
-        except PermissionError:
-            pass
+    for db_yolu in set(_VARSAYILAN_DB_YOLLARI):
+        if db_yolu not in _ONCEDEN_VAR_OLAN_DBLER and db_yolu.exists():
+            try:
+                db_yolu.unlink()
+            except PermissionError:
+                pass
 
 
 @pytest.fixture(autouse=True)

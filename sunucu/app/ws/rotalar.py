@@ -1,13 +1,7 @@
-﻿"""
-FastAPI WebSocket uç noktası: kitap başına canlı nüsha yayını.
-
-'@app.websocket(...)' normal '@app.get'/'@app.post'tan FARKLI bir
-dekoratördür; parametre olarak bir 'Request' DEĞİL, bir 'WebSocket' nesnesi
-alır. Kimlik doğrulaması bağlantı 'accept()' edildikten SONRA, uygulama
-katmanında bir '{"tip": "kimlik", "token": "..."}' mesajıyla yapılır; token
-'?token=' sorgu parametresi olarak GÖNDERİLMEZ (bkz. ders notu Ünite 2:
-sorgu parametreleri hem tarayıcı geçmişinde hem 'IstekGunlukMiddleware'in
-'yol' alanında düz metin olarak GÖRÜNÜR).
+"""
+FastAPI WebSocket uç noktaları:
+1) `/ws/kitaplar/{kitap_id}` — kitap başına canlı nüsha durumu yayını
+2) `/ws/bildirimler` — giriş yapmış üyeye özel canlı rezervasyon (`hazir`) bildirimi
 """
 
 import jwt
@@ -21,46 +15,29 @@ from app.ws.yonetici import yonetici
 ws_router = APIRouter()
 
 
-async def _kimlik_dogrulamasini_bekle(websocket: WebSocket) -> bool:
+async def _kimlik_dogrulamasini_bekle(websocket: WebSocket) -> int | None:
     """
-    Bağlantı 'accept()' edildikten hemen sonra çağrılır: İLK mesajı
-    bekler ('await websocket.receive_json()', mesaj gelene kadar coroutine
-    askıda kalır, sunucu bu arada BAŞKA işleri işleyebilir); bu mesaj
-    '{"tip": "kimlik", "token": "..."}' biçiminde OLMALI VE token
-    'token_dogrula' ile GEÇERLİ olmalıdır.
-
-    Token geçersizse ya da ilk mesaj bu biçimde DEĞİLSE bağlantı özel bir
-    kapanış koduyla ('4401', HTTP '401''in WebSocket karşılığı gibi
-    düşünülebilir; WebSocket protokolü '4000-4999' aralığını uygulamaya
-    özgü kodlar için ayırır) kapatılır ve 'False' döner; çağıran kod bu
-    durumda bağlantıyı 'BaglantiYoneticisi''ne HİÇ EKLEMEZ.
+    Bağlantı 'accept()' edildikten hemen sonra İLK mesajı bekler; mesaj
+    '{"tip": "kimlik", "token": "..."}' biçiminde ve JWT geçerli ise
+    kullanıcının sayısal kimliğini ('sub') döner. Aksi halde bağlantıyı
+    '4401' koduyla kapatıp 'None' döner.
     """
     try:
         ilk_mesaj = await websocket.receive_json()
         kimlik = KimlikMesaji.model_validate(ilk_mesaj)
-        token_dogrula(kimlik.token)
+        yuk = token_dogrula(kimlik.token)
+        return int(yuk["sub"])
     except WebSocketDisconnect:
-        return False
-    except (ValidationError, jwt.InvalidTokenError, KeyError, ValueError):
+        return None
+    except (ValidationError, jwt.InvalidTokenError, KeyError, ValueError, TypeError):
         await websocket.close(code=4401)
-        return False
-    return True
+        return None
 
 
 @ws_router.websocket("/ws/kitaplar/{kitap_id}")
 async def kitap_websocket(websocket: WebSocket, kitap_id: int) -> None:
-    """
-    Bir kitabın nüsha güncellemelerini CANLI izlemek için açılan WebSocket bağlantısı.
-
-    'await websocket.accept()' HTTP Upgrade el sıkışmasını tamamlayıp
-    bağlantıyı AÇAR; kimlik doğrulaması BAŞARILIYSA bağlantı
-    'yonetici.baglan(...)' ile kaydedilir ve sunucu 'receive_json()'
-    döngüsüne GİRER; bu döngü HERHANGİ bir BAŞKA app-mesajı BEKLEMEZ,
-    yalnızca 'WebSocketDisconnect' YAKALAMAK için AÇIK tutulur (istemci bu
-    hafta sunucuya kimlik dışında BAŞKA bir mesaj GÖNDERMEZ).
-    """
     await websocket.accept()
-    if not await _kimlik_dogrulamasini_bekle(websocket):
+    if await _kimlik_dogrulamasini_bekle(websocket) is None:
         return
 
     yonetici.baglan(kitap_id, websocket)
@@ -69,3 +46,18 @@ async def kitap_websocket(websocket: WebSocket, kitap_id: int) -> None:
             await websocket.receive_json()
     except WebSocketDisconnect:
         yonetici.ayril(kitap_id, websocket)
+
+
+@ws_router.websocket("/ws/bildirimler")
+async def bildirim_websocket(websocket: WebSocket) -> None:
+    await websocket.accept()
+    kullanici_id = await _kimlik_dogrulamasini_bekle(websocket)
+    if kullanici_id is None:
+        return
+
+    yonetici.kullanici_baglan(kullanici_id, websocket)
+    try:
+        while True:
+            await websocket.receive_json()
+    except WebSocketDisconnect:
+        yonetici.kullanici_ayril(kullanici_id, websocket)

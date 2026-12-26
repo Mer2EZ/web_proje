@@ -1,4 +1,4 @@
-﻿from sqlalchemy import ForeignKey, Index
+from sqlalchemy import ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.veritabani import Base
@@ -58,7 +58,9 @@ class NushaDB(Base):
     durum: Mapped[str] = mapped_column(default="rafta")
 
     kitap: Mapped["KitapDB"] = relationship(back_populates="nushalar")
-    oduncler: Mapped[list["OduncDB"]] = relationship(back_populates="nusha")
+    oduncler: Mapped[list["OduncDB"]] = relationship(
+        back_populates="nusha", cascade="all, delete-orphan"
+    )
 
 
 class OduncDB(Base):
@@ -76,6 +78,7 @@ class OduncDB(Base):
     son_iade_tarihi: Mapped[str]
     iade_tarihi: Mapped[str | None] = mapped_column(default=None)
     durum: Mapped[str] = mapped_column(default="aktif")
+    uzatildi: Mapped[bool] = mapped_column(default=False)
 
     nusha: Mapped["NushaDB"] = relationship(back_populates="oduncler")
     kullanici: Mapped["KullaniciDB"] = relationship(back_populates="oduncler")

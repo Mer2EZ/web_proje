@@ -1,4 +1,4 @@
-﻿"""
+"""
 Uygulama ayarları — '.env' dosyasından tip doğrulamaıl okuma.
 
 'pydantic-settings' Pydantic 2.x'te çekirdek paketten AYRILAN
@@ -12,15 +12,21 @@ DEĞİŞEBİLECEK HER değer '.env'den okunur.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+_SUNUCU_DIZINI = Path(__file__).resolve().parent.parent
+
 
 class Ayarlar(BaseSettings):
-    # ''.env' dosyasından (yoksa ortam değişkenlerinden) okunan ayarlar.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Hem sunucu/.env hem de mevcut çalışma dizinindeki .env okunur.
+    model_config = SettingsConfigDict(
+        env_file=(_SUNUCU_DIZINI / ".env", ".env"),
+        extra="ignore",
+    )
 
     secret_key: str
     algorithm: str = "HS256"

@@ -67,6 +67,12 @@ def test_okuma_rotalari_token_gerektirmez(client, kutuphaneci_token):
         ),
         ("DELETE", "/kitaplar/{kitap_id}", None),
         ("POST", "/kitaplar/{kitap_id}/nushalar", {"barkod": "BRK-YETKISIZ"}),
+        (
+            "PATCH",
+            "/kitaplar/{kitap_id}/nushalar/{nusha_id}",
+            {"durum": "kayip"},
+        ),
+        ("DELETE", "/kitaplar/{kitap_id}/nushalar/{nusha_id}", None),
         ("GET", "/oduncler", None),
         ("POST", "/oduncler", {"nushaId": 1, "kullaniciId": 1}),
         ("POST", "/oduncler/barkod", {"barkod": "BRK-Y1", "kullaniciId": 1}),
@@ -85,7 +91,9 @@ def test_kutuphaneci_rotalari_yetki_matrisi_401_ve_403(
         headers=_yetkili_baslik(kutuphaneci_token),
     ).json()
 
-    yol = yol_sablonu.format(kitap_id=kitap["id"], odunc_id=odunc["id"])
+    yol = yol_sablonu.format(
+        kitap_id=kitap["id"], nusha_id=nusha["id"], odunc_id=odunc["id"]
+    )
 
     tokensiz = client.request(metot, yol, json=govde)
     assert tokensiz.status_code == 401

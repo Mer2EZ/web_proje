@@ -149,3 +149,47 @@ def test_farkli_kitap_kanali_izolasyonu(
         mesaj = ws.receive_json()
 
     assert mesaj["nushaId"] == nusha_1["id"]
+
+
+def test_iade_sonrasi_siradaki_uyeye_ws_rezervasyon_hazir_bildirimi(
+    client, kutuphaneci_token, kutuphaneci_id, uye_token
+):
+    kitap, nusha = _kitap_ve_nusha(
+        client, kutuphaneci_token, isbn="9780000000206", barkod="BRK-WS-REZ"
+    )
+    odunc = client.post(
+        "/oduncler",
+        json={"nushaId": nusha["id"], "kullaniciId": kutuphaneci_id},
+        headers=_yetkili_baslik(kutuphaneci_token),
+    ).json()
+    rez = client.post(
+        "/rezervasyonlar",
+        json={"kitapId": kitap["id"]},
+        headers=_yetkili_baslik(uye_token),
+    ).json()
+
+    with client.websocket_connect("/ws/bildirimler") as ws:
+        ws.send_json({"tip": "kimlik", "token": uye_token})
+
+        iade = client.post(
+            f"/oduncler/{odunc['id']}/iade",
+            headers=_yetkili_baslik(kutuphaneci_token),
+        )
+        assert iade.status_code == 200
+        bildirim = ws.receive_json()
+
+    assert bildirim == {
+        "tip": "rezervasyon_hazir",
+        "rezervasyonId": rez["id"],
+        "kitapId": kitap["id"],
+        "kitapBaslik": kitap["baslik"],
+    }
+
+
+def test_bildirim_ws_gecersiz_token_red(client):
+    with client.websocket_connect("/ws/bildirimler") as ws:
+        ws.send_json({"tip": "kimlik", "token": "gecersiz-token"})
+        with pytest.raises(WebSocketDisconnect) as hata:
+            ws.receive_json()
+
+    assert hata.value.code == 4401

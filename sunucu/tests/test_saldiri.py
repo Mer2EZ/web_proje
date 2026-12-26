@@ -99,5 +99,11 @@ def test_boyut_siniri_asimi_422(client):
     assert client.get("/kitaplar", params={"boyut": 1000}).status_code == 422
 
 
+def test_arama_uzunluk_siniri_asimi_422(client):
+    cevap = client.get("/kitaplar", params={"q": "a" * 101})
+    assert cevap.status_code == 422
+    assert cevap.json()["detail"][0]["loc"] == ["query", "q"]
+
+
 def test_siralama_beyaz_liste_disi_422(client):
     assert client.get("/kitaplar", params={"sirala": "parola"}).status_code == 422
