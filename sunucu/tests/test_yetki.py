@@ -34,6 +34,7 @@ def test_okuma_rotalari_token_gerektirmez(client, kutuphaneci_token):
     kitap, _ = _kitap_ve_nusha(client, kutuphaneci_token)
     assert client.get("/").status_code == 200
     assert client.get("/kitaplar").status_code == 200
+    assert client.get("/kitaplar/kategoriler").status_code == 200
     assert client.get(f"/kitaplar/{kitap['id']}").status_code == 200
     assert client.get(f"/kitaplar/{kitap['id']}/nushalar").status_code == 200
 

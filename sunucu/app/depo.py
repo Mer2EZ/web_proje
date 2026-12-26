@@ -79,6 +79,11 @@ class KutuphaneServisi:
         kitap_db = self.db.get(KitapDB, kitap_id)
         return self._kitap_semasi(kitap_db) if kitap_db else None
 
+    def kategori_listele(self) -> list[str]:
+        stmt = select(KitapDB.kategori).distinct()
+        kategoriler = [k for k in self.db.execute(stmt).scalars().all() if k]
+        return sorted(kategoriler, key=str.casefold)
+
     def kitap_listele(
         self,
         sayfa: int = 1,

@@ -2,19 +2,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { API_URL } from "../api/istemci";
 import { rezervasyonOlustur } from "../api/islemler";
-import { kitaplariGetir, type KitapSiralama } from "../api/kitaplar";
+import {
+  kategorileriGetir,
+  kitaplariGetir,
+  type KitapSiralama,
+} from "../api/kitaplar";
 import { useAuth } from "../auth/AuthContext";
 import { useYukle } from "../hooks/useYukle";
 import type { Kitap } from "../types";
 
 const BOYUT = 6;
-const KATEGORILER = [
-  "",
-  "Roman",
-  "Bilim",
-  "Tarih",
-  "Bilgisayar & Yazılım",
-];
 
 function wsUrlOlustur(kitapId: number): string {
   const url = new URL(API_URL, window.location.origin);
@@ -54,6 +51,17 @@ export function KatalogSayfasi() {
       ),
     [urlQ, kategori, sirala, sayfa, yenileSayac],
   );
+
+  const kategoriDurum = useYukle<string[]>(
+    (signal) => kategorileriGetir(signal),
+    [yenileSayac],
+  );
+  const mevcutKategoriler =
+    kategoriDurum.durum === "hazir" ? kategoriDurum.veri : [];
+  const kategoriSecenekleri =
+    kategori && !mevcutKategoriler.includes(kategori)
+      ? [kategori, ...mevcutKategoriler]
+      : mevcutKategoriler;
 
   const gorunenKitapIdleri =
     durum.durum === "hazir" ? durum.veri.map((k) => k.id).join(",") : "";
@@ -176,9 +184,10 @@ export function KatalogSayfasi() {
                 filtreleriGuncelle({ kategori: e.target.value, sayfa: 1 })
               }
             >
-              {KATEGORILER.map((kat) => (
-                <option key={kat || "hepsi"} value={kat}>
-                  {kat || "Tümü"}
+              <option value="">Tümü</option>
+              {kategoriSecenekleri.map((kat) => (
+                <option key={kat} value={kat}>
+                  {kat}
                 </option>
               ))}
             </select>

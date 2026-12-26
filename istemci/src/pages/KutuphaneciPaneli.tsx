@@ -18,12 +18,76 @@ import { kitaplariGetir } from "../api/kitaplar";
 import { useAuth } from "../auth/AuthContext";
 import { useKitapSocket } from "../hooks/useKitapSocket";
 import { useYukle } from "../hooks/useYukle";
-import type { Kitap, Kullanici, Nusha, Odunc, Rezervasyon } from "../types";
+import type {
+  Kitap,
+  Kullanici,
+  Nusha,
+  NushaDurumu,
+  Odunc,
+  Rezervasyon,
+  RezervasyonDurumu,
+  Rol,
+} from "../types";
+
+const TABLO_BOYUTU = 5;
 
 function gecikmisMi(odunc: Odunc): boolean {
   return (
     odunc.durum === "aktif" &&
     new Date(odunc.sonIadeTarihi) < new Date()
+  );
+}
+
+function sayfala<T>(liste: T[], istenenSayfa: number, boyut = TABLO_BOYUTU) {
+  const toplamKayit = liste.length;
+  const toplamSayfa = Math.max(1, Math.ceil(toplamKayit / boyut));
+  const sayfa = Math.min(Math.max(1, istenenSayfa), toplamSayfa);
+  const baslangic = (sayfa - 1) * boyut;
+  return {
+    veriler: liste.slice(baslangic, baslangic + boyut),
+    sayfa,
+    toplamSayfa,
+    toplamKayit,
+  };
+}
+
+interface TabloSayfalamaProps {
+  sayfa: number;
+  toplamSayfa: number;
+  toplamKayit: number;
+  onSayfaDegistir: (yeniSayfa: number) => void;
+}
+
+function TabloSayfalama({
+  sayfa,
+  toplamSayfa,
+  toplamKayit,
+  onSayfaDegistir,
+}: TabloSayfalamaProps) {
+  return (
+    <div className="tablo-sayfalama">
+      <span className="sayfalama-bilgi">
+        Toplam {toplamKayit} kayıt · Sayfa {sayfa} / {toplamSayfa}
+      </span>
+      <div className="satir-eylemler">
+        <button
+          type="button"
+          className="ikincil-btn"
+          disabled={sayfa <= 1}
+          onClick={() => onSayfaDegistir(sayfa - 1)}
+        >
+          Önceki
+        </button>
+        <button
+          type="button"
+          className="ikincil-btn"
+          disabled={sayfa >= toplamSayfa}
+          onClick={() => onSayfaDegistir(sayfa + 1)}
+        >
+          Sonraki
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -33,10 +97,7 @@ export function KutuphaneciPaneli() {
   const [mesaj, setMesaj] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
-  // Ödünç filtre sekmesi: tümü vs yalnızca gecikmişler (?gecikmis=true)
-  const [sadeceGecikmis, setSadeceGecikmis] = useState(false);
-
-  // Barkod ile ödünç ver formu
+  // Barkod ile ödünç ver formu (üye ID elle girilir)
   const [oduncBarkod, setOduncBarkod] = useState("");
   const [barkodUyeId, setBarkodUyeId] = useState("");
 
@@ -70,14 +131,51 @@ export function KutuphaneciPaneli() {
   const [duzKategori, setDuzKategori] = useState("");
   const [duzRafKodu, setDuzRafKodu] = useState("");
 
+  // 1) Katalog ve Nüsha Yönetimi arama/filtre/sayfa durumları
+  const [kitapArama, setKitapArama] = useState("");
+  const [kitapKategoriFiltre, setKitapKategoriFiltre] = useState("");
+  const [kitapStokFiltre, setKitapStokFiltre] = useState<
+    "tumu" | "musait" | "tukendi"
+  >("tumu");
+  const [kitapSayfa, setKitapSayfa] = useState(1);
+
+  // 2) Tüm Ödünçler arama/filtre/sayfa durumları
+  const [oduncArama, setOduncArama] = useState("");
+  const [oduncDurumFiltre, setOduncDurumFiltre] = useState<
+    "tumu" | "aktif" | "gecikmis" | "iade"
+  >("tumu");
+  const [oduncSayfa, setOduncSayfa] = useState(1);
+
+  // 3) Tüm Rezervasyonlar arama/filtre/sayfa durumları
+  const [rezArama, setRezArama] = useState("");
+  const [rezDurumFiltre, setRezDurumFiltre] = useState<
+    "tumu" | RezervasyonDurumu
+  >("tumu");
+  const [rezSayfa, setRezSayfa] = useState(1);
+
+  // 4) Kayıtlı Kullanıcılar arama/filtre/sayfa durumları
+  const [kullaniciArama, setKullaniciArama] = useState("");
+  const [kullaniciRolFiltre, setKullaniciRolFiltre] = useState<"tumu" | Rol>(
+    "tumu",
+  );
+  const [kullaniciSayfa, setKullaniciSayfa] = useState(1);
+
+  // 5) Seçili Kitabın Nüshaları arama/filtre/sayfa durumları
+  const [nushaArama, setNushaArama] = useState("");
+  const [nushaDurumFiltre, setNushaDurumFiltre] = useState<
+    "tumu" | NushaDurumu
+  >("tumu");
+  const [nushaSayfa, setNushaSayfa] = useState(1);
+
   const kutuphaneciMi = kullanici?.rol === "kutuphaneci";
+  const sunucuGecikmisSorgusu = oduncDurumFiltre === "gecikmis";
 
   const oduncDurum = useYukle<Odunc[]>(
     (signal) => {
       if (!kullanici || !kutuphaneciMi) return Promise.resolve([]);
-      return tumOduncleriGetir(kullanici.token, signal, sadeceGecikmis);
+      return tumOduncleriGetir(kullanici.token, signal, sunucuGecikmisSorgusu);
     },
-    [kullanici?.token, kutuphaneciMi, sadeceGecikmis, yenileSayac],
+    [kullanici?.token, kutuphaneciMi, sunucuGecikmisSorgusu, yenileSayac],
   );
 
   const rezervasyonDurum = useYukle<Rezervasyon[]>(
@@ -137,16 +235,148 @@ export function KutuphaneciPaneli() {
   }
 
   const kitapAdlari = new Map<number, string>();
+  const kategoriKumesi = new Set<string>();
   if (kitapDurum.durum === "hazir") {
-    for (const kitap of kitapDurum.veri) {
-      kitapAdlari.set(kitap.id, kitap.baslik);
+    for (const k of kitapDurum.veri) {
+      kitapAdlari.set(k.id, k.baslik);
+      kategoriKumesi.add(k.kategori);
     }
   }
+  const mevcutKategoriler = Array.from(kategoriKumesi).sort((a, b) =>
+    a.localeCompare(b, "tr"),
+  );
 
   const kullaniciAdlari = new Map<number, string>();
   if (kullaniciDurum.durum === "hazir") {
     for (const u of kullaniciDurum.veri) {
       kullaniciAdlari.set(u.id, u.kullaniciAdi);
+    }
+  }
+
+  // 1) Kitap filtreleme + 5'erli sayfalama
+  const filtrelenmisKitaplar =
+    kitapDurum.durum === "hazir"
+      ? kitapDurum.veri.filter((k) => {
+          if (kitapKategoriFiltre && k.kategori !== kitapKategoriFiltre) {
+            return false;
+          }
+          if (kitapStokFiltre === "musait" && k.raftaNusha === 0) {
+            return false;
+          }
+          if (kitapStokFiltre === "tukendi" && k.raftaNusha > 0) {
+            return false;
+          }
+          const aranan = kitapArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          return (
+            String(k.id).includes(aranan) ||
+            k.baslik.toLocaleLowerCase("tr").includes(aranan) ||
+            k.yazar.toLocaleLowerCase("tr").includes(aranan) ||
+            k.isbn.toLocaleLowerCase("tr").includes(aranan) ||
+            k.rafKodu.toLocaleLowerCase("tr").includes(aranan)
+          );
+        })
+      : [];
+  const sayfaliKitaplar = sayfala(filtrelenmisKitaplar, kitapSayfa);
+
+  // 2) Ödünç filtreleme + 5'erli sayfalama
+  const filtrelenmisOduncler =
+    oduncDurum.durum === "hazir"
+      ? oduncDurum.veri.filter((o) => {
+          if (oduncDurumFiltre === "aktif" && o.durum !== "aktif") {
+            return false;
+          }
+          if (oduncDurumFiltre === "iade" && o.durum !== "iade") {
+            return false;
+          }
+          if (oduncDurumFiltre === "gecikmis" && !gecikmisMi(o)) {
+            return false;
+          }
+          const aranan = oduncArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          const uyeAdi = (
+            kullaniciAdlari.get(o.kullaniciId) ?? ""
+          ).toLocaleLowerCase("tr");
+          return (
+            String(o.id).includes(aranan) ||
+            String(o.nushaId).includes(aranan) ||
+            String(o.kullaniciId).includes(aranan) ||
+            uyeAdi.includes(aranan)
+          );
+        })
+      : [];
+  const sayfaliOduncler = sayfala(filtrelenmisOduncler, oduncSayfa);
+
+  // 3) Rezervasyon filtreleme + 5'erli sayfalama
+  const filtrelenmisRezervasyonlar =
+    rezervasyonDurum.durum === "hazir"
+      ? rezervasyonDurum.veri.filter((r) => {
+          if (rezDurumFiltre !== "tumu" && r.durum !== rezDurumFiltre) {
+            return false;
+          }
+          const aranan = rezArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          const kitapAdi = (
+            kitapAdlari.get(r.kitapId) ?? ""
+          ).toLocaleLowerCase("tr");
+          const uyeAdi = (
+            kullaniciAdlari.get(r.kullaniciId) ?? ""
+          ).toLocaleLowerCase("tr");
+          return (
+            String(r.id).includes(aranan) ||
+            String(r.kitapId).includes(aranan) ||
+            String(r.kullaniciId).includes(aranan) ||
+            kitapAdi.includes(aranan) ||
+            uyeAdi.includes(aranan)
+          );
+        })
+      : [];
+  const sayfaliRezervasyonlar = sayfala(filtrelenmisRezervasyonlar, rezSayfa);
+
+  // 4) Kullanıcı filtreleme + 5'erli sayfalama
+  const filtrelenmisKullanicilar =
+    kullaniciDurum.durum === "hazir"
+      ? kullaniciDurum.veri.filter((u) => {
+          if (kullaniciRolFiltre !== "tumu" && u.rol !== kullaniciRolFiltre) {
+            return false;
+          }
+          const aranan = kullaniciArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          return (
+            String(u.id).includes(aranan) ||
+            u.kullaniciAdi.toLocaleLowerCase("tr").includes(aranan) ||
+            u.eposta.toLocaleLowerCase("tr").includes(aranan)
+          );
+        })
+      : [];
+  const sayfaliKullanicilar = sayfala(filtrelenmisKullanicilar, kullaniciSayfa);
+
+  // 5) Seçili kitabın nüshalarını barkod/ID ve duruma göre filtreleme + 5'erli sayfalama
+  const filtrelenmisNushalar =
+    nushaDurum.durum === "hazir"
+      ? nushaDurum.veri.filter((n) => {
+          if (nushaDurumFiltre !== "tumu" && n.durum !== nushaDurumFiltre) {
+            return false;
+          }
+          const aranan = nushaArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          return (
+            String(n.id).includes(aranan) ||
+            n.barkod.toLocaleLowerCase("tr").includes(aranan)
+          );
+        })
+      : [];
+  const sayfaliNushalar = sayfala(filtrelenmisNushalar, nushaSayfa);
+
+  function kitapNushaPaneliAcKapat(kitapId: number) {
+    if (detayKitapId === kitapId) {
+      setDetayKitapId(null);
+    } else {
+      setDetayKitapId(kitapId);
+      setNushaArama("");
+      setNushaDurumFiltre("tumu");
+      setNushaSayfa(1);
+      setDuzenlenenNushaId(null);
     }
   }
 
@@ -228,7 +458,9 @@ export function KutuphaneciPaneli() {
       const guncel = await nushaGuncelle(kullanici.token, kitapId, nushaId, {
         barkod: yeniNushaBarkod.trim(),
       });
-      setMesaj(`Nüsha #${nushaId} barkodu "${guncel.barkod}" olarak güncellendi.`);
+      setMesaj(
+        `Nüsha #${nushaId} barkodu "${guncel.barkod}" olarak güncellendi.`,
+      );
       setDuzenlenenNushaId(null);
       setYeniNushaBarkod("");
       setYenileSayac((s) => s + 1);
@@ -354,30 +586,15 @@ export function KutuphaneciPaneli() {
             />
           </label>
           <label>
-            Üye Seçin / ID
-            {kullaniciDurum.durum === "hazir" &&
-            kullaniciDurum.veri.length > 0 ? (
-              <select
-                required
-                value={barkodUyeId}
-                onChange={(e) => setBarkodUyeId(e.target.value)}
-              >
-                <option value="">-- Üye seçin --</option>
-                {kullaniciDurum.veri.map((u) => (
-                  <option key={u.id} value={String(u.id)}>
-                    #{u.id} — {u.kullaniciAdi} ({u.rol})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                required
-                type="number"
-                min={1}
-                value={barkodUyeId}
-                onChange={(e) => setBarkodUyeId(e.target.value)}
-              />
-            )}
+            Üye Numarası (Kullanıcı ID)
+            <input
+              required
+              type="number"
+              min={1}
+              placeholder="ör. 2"
+              value={barkodUyeId}
+              onChange={(e) => setBarkodUyeId(e.target.value)}
+            />
           </label>
           <button type="submit" className="ana-btn">
             Ödünç Ver (14 Gün)
@@ -544,85 +761,165 @@ export function KutuphaneciPaneli() {
         </section>
       )}
 
+      {/* 1. Katalog ve Nüsha Yönetimi */}
       <section className="kart tablo-kapsayici bolum">
-        <h2>Katalog ve Nüsha Yönetimi</h2>
+        <div className="bolum-ust">
+          <h2>Katalog ve Nüsha Yönetimi</h2>
+          <div className="bolum-filtreler">
+            <input
+              type="search"
+              placeholder="Başlık, yazar, ISBN, raf ara..."
+              value={kitapArama}
+              onChange={(e) => {
+                setKitapArama(e.target.value);
+                setKitapSayfa(1);
+              }}
+            />
+            <select
+              value={kitapKategoriFiltre}
+              aria-label="Kitap kategori filtresi"
+              onChange={(e) => {
+                setKitapKategoriFiltre(e.target.value);
+                setKitapSayfa(1);
+              }}
+            >
+              <option value="">Tüm Kategoriler</option>
+              {mevcutKategoriler.map((kat) => (
+                <option key={kat} value={kat}>
+                  {kat}
+                </option>
+              ))}
+            </select>
+            <select
+              value={kitapStokFiltre}
+              aria-label="Kitap stok filtresi"
+              onChange={(e) => {
+                setKitapStokFiltre(
+                  e.target.value as "tumu" | "musait" | "tukendi",
+                );
+                setKitapSayfa(1);
+              }}
+            >
+              <option value="tumu">Tüm Stok Durumları</option>
+              <option value="musait">Rafta Müsait Olanlar</option>
+              <option value="tukendi">Rafta Kalmayanlar</option>
+            </select>
+          </div>
+        </div>
+
         {kitapDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
         {kitapDurum.durum === "hata" && (
           <p className="durum hata">{kitapDurum.mesaj}</p>
         )}
-        {kitapDurum.durum === "hazir" && kitapDurum.veri.length === 0 && (
-          <p>Kayıtlı kitap yok.</p>
+        {kitapDurum.durum === "hazir" && sayfaliKitaplar.toplamKayit === 0 && (
+          <p>Arama/filtre kriterine uygun kitap bulunamadı.</p>
         )}
-        {kitapDurum.durum === "hazir" && kitapDurum.veri.length > 0 && (
-          <table className="tablo">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Başlık</th>
-                <th>Yazar</th>
-                <th>ISBN</th>
-                <th>Yıl</th>
-                <th>Kategori</th>
-                <th>Raf</th>
-                <th>Müsait / Toplam</th>
-                <th>İşlemler</th>
-              </tr>
-            </thead>
-            <tbody>
-              {kitapDurum.veri.map((kitap) => (
-                <tr key={kitap.id}>
-                  <td>#{kitap.id}</td>
-                  <td>
-                    <Link to={`/kitaplar/${kitap.id}`}>{kitap.baslik}</Link>
-                  </td>
-                  <td>{kitap.yazar}</td>
-                  <td>{kitap.isbn}</td>
-                  <td>{kitap.yayinYili}</td>
-                  <td>{kitap.kategori}</td>
-                  <td>{kitap.rafKodu}</td>
-                  <td>
-                    {kitap.raftaNusha} / {kitap.toplamNusha}
-                  </td>
-                  <td>
-                    <div className="satir-eylemler">
-                      <button
-                        type="button"
-                        className="ikincil-btn"
-                        onClick={() =>
-                          setDetayKitapId(
-                            detayKitapId === kitap.id ? null : kitap.id,
-                          )
-                        }
-                      >
-                        {detayKitapId === kitap.id ? "Nüshaları Gizle" : "Nüshalar"}
-                      </button>
-                      <button
-                        type="button"
-                        className="ikincil-btn"
-                        onClick={() => kitapDuzenlemeBaslat(kitap)}
-                      >
-                        Düzenle
-                      </button>
-                      <button
-                        type="button"
-                        className="tehlike-btn"
-                        onClick={() => kitapSilIslemi(kitap)}
-                      >
-                        Sil
-                      </button>
-                    </div>
-                  </td>
+        {kitapDurum.durum === "hazir" && sayfaliKitaplar.toplamKayit > 0 && (
+          <>
+            <table className="tablo">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Başlık</th>
+                  <th>Yazar</th>
+                  <th>ISBN</th>
+                  <th>Yıl</th>
+                  <th>Kategori</th>
+                  <th>Raf</th>
+                  <th>Müsait / Toplam</th>
+                  <th>İşlemler</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {sayfaliKitaplar.veriler.map((kitap) => (
+                  <tr key={kitap.id}>
+                    <td>#{kitap.id}</td>
+                    <td>
+                      <Link to={`/kitaplar/${kitap.id}`}>{kitap.baslik}</Link>
+                    </td>
+                    <td>{kitap.yazar}</td>
+                    <td>{kitap.isbn}</td>
+                    <td>{kitap.yayinYili}</td>
+                    <td>{kitap.kategori}</td>
+                    <td>{kitap.rafKodu}</td>
+                    <td>
+                      {kitap.raftaNusha} / {kitap.toplamNusha}
+                    </td>
+                    <td>
+                      <div className="satir-eylemler">
+                        <button
+                          type="button"
+                          className="ikincil-btn"
+                          onClick={() => kitapNushaPaneliAcKapat(kitap.id)}
+                        >
+                          {detayKitapId === kitap.id
+                            ? "Nüshaları Gizle"
+                            : "Nüshalar"}
+                        </button>
+                        <button
+                          type="button"
+                          className="ikincil-btn"
+                          onClick={() => kitapDuzenlemeBaslat(kitap)}
+                        >
+                          Düzenle
+                        </button>
+                        <button
+                          type="button"
+                          className="tehlike-btn"
+                          onClick={() => kitapSilIslemi(kitap)}
+                        >
+                          Sil
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <TabloSayfalama
+              sayfa={sayfaliKitaplar.sayfa}
+              toplamSayfa={sayfaliKitaplar.toplamSayfa}
+              toplamKayit={sayfaliKitaplar.toplamKayit}
+              onSayfaDegistir={setKitapSayfa}
+            />
+          </>
         )}
 
         {detayKitapId !== null && (
           <div className="alt-panel">
-            <h3>
-              #{detayKitapId} {kitapAdlari.get(detayKitapId) ?? ""} — Nüshalar
-            </h3>
+            <div className="bolum-ust">
+              <h3>
+                #{detayKitapId} {kitapAdlari.get(detayKitapId) ?? ""} — Nüshalar
+              </h3>
+              <div className="bolum-filtreler">
+                <input
+                  type="search"
+                  placeholder="Barkod veya nüsha ID ara..."
+                  value={nushaArama}
+                  onChange={(e) => {
+                    setNushaArama(e.target.value);
+                    setNushaSayfa(1);
+                  }}
+                />
+                <select
+                  value={nushaDurumFiltre}
+                  aria-label="Nüsha durum filtresi"
+                  onChange={(e) => {
+                    setNushaDurumFiltre(
+                      e.target.value as "tumu" | NushaDurumu,
+                    );
+                    setNushaSayfa(1);
+                  }}
+                >
+                  <option value="tumu">Tüm Durumlar</option>
+                  <option value="rafta">Rafta</option>
+                  <option value="oduncte">Ödünçte</option>
+                  <option value="kayip">Kayıp</option>
+                </select>
+              </div>
+            </div>
+
             {nushaDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
             {nushaDurum.durum === "hata" && (
               <p className="durum hata">{nushaDurum.mesaj}</p>
@@ -630,136 +927,172 @@ export function KutuphaneciPaneli() {
             {nushaDurum.durum === "hazir" && nushaDurum.veri.length === 0 && (
               <p>Bu kitaba ait kayıtlı nüsha yok.</p>
             )}
-            {nushaDurum.durum === "hazir" && nushaDurum.veri.length > 0 && (
-              <table className="tablo">
-                <thead>
-                  <tr>
-                    <th>Nüsha ID</th>
-                    <th>Barkod</th>
-                    <th>Durum</th>
-                    <th>İşlemler</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {nushaDurum.veri.map((n) => (
-                    <tr key={n.id}>
-                      <td>#{n.id}</td>
-                      <td>
-                        {duzenlenenNushaId === n.id ? (
-                          <div className="satir-eylemler">
-                            <input
-                              value={yeniNushaBarkod}
-                              onChange={(e) =>
-                                setYeniNushaBarkod(e.target.value)
-                              }
-                            />
-                            <button
-                              type="button"
-                              className="ana-btn"
-                              onClick={() =>
-                                nushaBarkodKaydet(detayKitapId, n.id)
-                              }
-                            >
-                              Kaydet
-                            </button>
-                            <button
-                              type="button"
-                              className="ikincil-btn"
-                              onClick={() => setDuzenlenenNushaId(null)}
-                            >
-                              İptal
-                            </button>
-                          </div>
-                        ) : (
-                          n.barkod
-                        )}
-                      </td>
-                      <td>
-                        <span className={`rozet rozet-${n.durum}`}>
-                          {n.durum}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="satir-eylemler">
-                          {n.durum === "rafta" && (
-                            <>
+            {nushaDurum.durum === "hazir" &&
+              nushaDurum.veri.length > 0 &&
+              sayfaliNushalar.toplamKayit === 0 && (
+                <p>Arama/filtre kriterine uygun nüsha bulunamadı.</p>
+              )}
+            {nushaDurum.durum === "hazir" &&
+              sayfaliNushalar.toplamKayit > 0 && (
+                <>
+                  <table className="tablo">
+                    <thead>
+                      <tr>
+                        <th>Nüsha ID</th>
+                        <th>Barkod</th>
+                        <th>Durum</th>
+                        <th>İşlemler</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sayfaliNushalar.veriler.map((n) => (
+                        <tr key={n.id}>
+                          <td>#{n.id}</td>
+                          <td>
+                            {duzenlenenNushaId === n.id ? (
+                              <div className="satir-eylemler">
+                                <input
+                                  value={yeniNushaBarkod}
+                                  onChange={(e) =>
+                                    setYeniNushaBarkod(e.target.value)
+                                  }
+                                />
+                                <button
+                                  type="button"
+                                  className="ana-btn"
+                                  onClick={() =>
+                                    nushaBarkodKaydet(detayKitapId, n.id)
+                                  }
+                                >
+                                  Kaydet
+                                </button>
+                                <button
+                                  type="button"
+                                  className="ikincil-btn"
+                                  onClick={() => setDuzenlenenNushaId(null)}
+                                >
+                                  İptal
+                                </button>
+                              </div>
+                            ) : (
+                              n.barkod
+                            )}
+                          </td>
+                          <td>
+                            <span className={`rozet rozet-${n.durum}`}>
+                              {n.durum}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="satir-eylemler">
+                              {n.durum === "rafta" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="ikincil-btn"
+                                    onClick={() => setOduncBarkod(n.barkod)}
+                                  >
+                                    Forma Aktar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ikincil-btn"
+                                    onClick={() =>
+                                      nushaDurumDegistir(
+                                        detayKitapId,
+                                        n,
+                                        "kayip",
+                                      )
+                                    }
+                                  >
+                                    Kayıp İşaretle
+                                  </button>
+                                </>
+                              )}
+                              {n.durum === "kayip" && (
+                                <button
+                                  type="button"
+                                  className="ikincil-btn"
+                                  onClick={() =>
+                                    nushaDurumDegistir(detayKitapId, n, "rafta")
+                                  }
+                                >
+                                  Rafa Geri Al
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="ikincil-btn"
-                                onClick={() => setOduncBarkod(n.barkod)}
+                                onClick={() => {
+                                  setDuzenlenenNushaId(n.id);
+                                  setYeniNushaBarkod(n.barkod);
+                                }}
                               >
-                                Forma Aktar
+                                Barkod Düzenle
                               </button>
-                              <button
-                                type="button"
-                                className="ikincil-btn"
-                                onClick={() =>
-                                  nushaDurumDegistir(detayKitapId, n, "kayip")
-                                }
-                              >
-                                Kayıp İşaretle
-                              </button>
-                            </>
-                          )}
-                          {n.durum === "kayip" && (
-                            <button
-                              type="button"
-                              className="ikincil-btn"
-                              onClick={() =>
-                                nushaDurumDegistir(detayKitapId, n, "rafta")
-                              }
-                            >
-                              Rafa Geri Al
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="ikincil-btn"
-                            onClick={() => {
-                              setDuzenlenenNushaId(n.id);
-                              setYeniNushaBarkod(n.barkod);
-                            }}
-                          >
-                            Barkod Düzenle
-                          </button>
-                          {n.durum !== "oduncte" && (
-                            <button
-                              type="button"
-                              className="tehlike-btn"
-                              onClick={() => nushaSilIslemi(detayKitapId, n)}
-                            >
-                              Sil
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                              {n.durum !== "oduncte" && (
+                                <button
+                                  type="button"
+                                  className="tehlike-btn"
+                                  onClick={() =>
+                                    nushaSilIslemi(detayKitapId, n)
+                                  }
+                                >
+                                  Sil
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <TabloSayfalama
+                    sayfa={sayfaliNushalar.sayfa}
+                    toplamSayfa={sayfaliNushalar.toplamSayfa}
+                    toplamKayit={sayfaliNushalar.toplamKayit}
+                    onSayfaDegistir={setNushaSayfa}
+                  />
+                </>
+              )}
           </div>
         )}
       </section>
 
+      {/* 2. Tüm Ödünçler */}
       <section className="kart tablo-kapsayici bolum">
-        <div className="ust-bilgi">
-          <h2>{sadeceGecikmis ? "Gecikmiş Ödünçler" : "Tüm Ödünçler"}</h2>
-          <div className="satir-eylemler">
-            <button
-              type="button"
-              className={!sadeceGecikmis ? "ana-btn" : "ikincil-btn"}
-              onClick={() => setSadeceGecikmis(false)}
+        <div className="bolum-ust">
+          <h2>
+            {oduncDurumFiltre === "gecikmis"
+              ? "Gecikmiş Ödünçler"
+              : "Tüm Ödünçler"}
+          </h2>
+          <div className="bolum-filtreler">
+            <input
+              type="search"
+              placeholder="Ödünç ID, nüsha ID, üye ara..."
+              value={oduncArama}
+              onChange={(e) => {
+                setOduncArama(e.target.value);
+                setOduncSayfa(1);
+              }}
+            />
+            <select
+              value={oduncDurumFiltre}
+              aria-label="Ödünç durum filtresi"
+              onChange={(e) => {
+                setOduncDurumFiltre(
+                  e.target.value as "tumu" | "aktif" | "gecikmis" | "iade",
+                );
+                setOduncSayfa(1);
+              }}
             >
-              Tüm Ödünçler
-            </button>
-            <button
-              type="button"
-              className={sadeceGecikmis ? "ana-btn" : "ikincil-btn"}
-              onClick={() => setSadeceGecikmis(true)}
-            >
-              Gecikmiş Ödünçler
-            </button>
+              <option value="tumu">Tüm Durumlar</option>
+              <option value="aktif">Aktif Ödünçler</option>
+              <option value="gecikmis">Gecikmiş Ödünçler</option>
+              <option value="iade">İade Edilenler</option>
+            </select>
           </div>
         </div>
 
@@ -767,155 +1100,247 @@ export function KutuphaneciPaneli() {
         {oduncDurum.durum === "hata" && (
           <p className="durum hata">{oduncDurum.mesaj}</p>
         )}
-        {oduncDurum.durum === "hazir" && oduncDurum.veri.length === 0 && (
-          <p>
-            {sadeceGecikmis
-              ? "Şu anda gecikmiş ödünç bulunmuyor."
-              : "Kayıtlı ödünç yok."}
-          </p>
+        {oduncDurum.durum === "hazir" && sayfaliOduncler.toplamKayit === 0 && (
+          <p>Arama/filtre kriterine uygun ödünç kaydı bulunamadı.</p>
         )}
-        {oduncDurum.durum === "hazir" && oduncDurum.veri.length > 0 && (
-          <table className="tablo">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Nüsha</th>
-                <th>Üye</th>
-                <th>Durum</th>
-                <th>Son İade</th>
-                <th>Uzatma</th>
-                <th>İşlem</th>
-              </tr>
-            </thead>
-            <tbody>
-              {oduncDurum.veri.map((odunc) => {
-                const gecikti = gecikmisMi(odunc);
-                return (
-                  <tr
-                    key={odunc.id}
-                    className={gecikti ? "satir-gecikmis" : undefined}
-                  >
-                    <td>#{odunc.id}</td>
-                    <td>Nüsha #{odunc.nushaId}</td>
-                    <td>
-                      #{odunc.kullaniciId}{" "}
-                      {kullaniciAdlari.get(odunc.kullaniciId)
-                        ? `(${kullaniciAdlari.get(odunc.kullaniciId)})`
-                        : ""}
-                    </td>
-                    <td>
-                      {gecikti ? (
-                        <span className="rozet rozet-gecikmis">Gecikmiş</span>
-                      ) : (
-                        <span className={`rozet rozet-${odunc.durum === "aktif" ? "oduncte" : "rafta"}`}>
-                          {odunc.durum}
-                        </span>
-                      )}
-                    </td>
-                    <td>{odunc.sonIadeTarihi.slice(0, 10)}</td>
-                    <td>{odunc.uzatildi ? "Uzatıldı (+7g)" : "—"}</td>
-                    <td>
-                      {odunc.durum === "aktif" ? (
-                        <button
-                          type="button"
-                          className="ana-btn"
-                          onClick={() => iadeIslemi(odunc.id)}
-                        >
-                          İade Al
-                        </button>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {oduncDurum.durum === "hazir" && sayfaliOduncler.toplamKayit > 0 && (
+          <>
+            <table className="tablo">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nüsha</th>
+                  <th>Üye</th>
+                  <th>Durum</th>
+                  <th>Son İade</th>
+                  <th>Uzatma</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sayfaliOduncler.veriler.map((odunc) => {
+                  const gecikti = gecikmisMi(odunc);
+                  return (
+                    <tr
+                      key={odunc.id}
+                      className={gecikti ? "satir-gecikmis" : undefined}
+                    >
+                      <td>#{odunc.id}</td>
+                      <td>Nüsha #{odunc.nushaId}</td>
+                      <td>
+                        #{odunc.kullaniciId}{" "}
+                        {kullaniciAdlari.get(odunc.kullaniciId)
+                          ? `(${kullaniciAdlari.get(odunc.kullaniciId)})`
+                          : ""}
+                      </td>
+                      <td>
+                        {gecikti ? (
+                          <span className="rozet rozet-gecikmis">Gecikmiş</span>
+                        ) : (
+                          <span
+                            className={`rozet rozet-${odunc.durum === "aktif" ? "oduncte" : "rafta"}`}
+                          >
+                            {odunc.durum}
+                          </span>
+                        )}
+                      </td>
+                      <td>{odunc.sonIadeTarihi.slice(0, 10)}</td>
+                      <td>{odunc.uzatildi ? "Uzatıldı (+7g)" : "—"}</td>
+                      <td>
+                        {odunc.durum === "aktif" ? (
+                          <button
+                            type="button"
+                            className="ana-btn"
+                            onClick={() => iadeIslemi(odunc.id)}
+                          >
+                            İade Al
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            <TabloSayfalama
+              sayfa={sayfaliOduncler.sayfa}
+              toplamSayfa={sayfaliOduncler.toplamSayfa}
+              toplamKayit={sayfaliOduncler.toplamKayit}
+              onSayfaDegistir={setOduncSayfa}
+            />
+          </>
         )}
       </section>
 
+      {/* 3. Tüm Rezervasyonlar */}
       <section className="kart tablo-kapsayici bolum">
-        <h2>Tüm Rezervasyonlar</h2>
+        <div className="bolum-ust">
+          <h2>Tüm Rezervasyonlar</h2>
+          <div className="bolum-filtreler">
+            <input
+              type="search"
+              placeholder="Rez. ID, kitap veya üye ara..."
+              value={rezArama}
+              onChange={(e) => {
+                setRezArama(e.target.value);
+                setRezSayfa(1);
+              }}
+            />
+            <select
+              value={rezDurumFiltre}
+              aria-label="Rezervasyon durum filtresi"
+              onChange={(e) => {
+                setRezDurumFiltre(
+                  e.target.value as "tumu" | RezervasyonDurumu,
+                );
+                setRezSayfa(1);
+              }}
+            >
+              <option value="tumu">Tüm Durumlar</option>
+              <option value="bekliyor">Bekleyenler</option>
+              <option value="hazir">Hazır Olanlar</option>
+              <option value="tamamlandi">Tamamlananlar</option>
+              <option value="iptal">İptal Edilenler</option>
+            </select>
+          </div>
+        </div>
+
         {rezervasyonDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
         {rezervasyonDurum.durum === "hata" && (
           <p className="durum hata">{rezervasyonDurum.mesaj}</p>
         )}
         {rezervasyonDurum.durum === "hazir" &&
-          rezervasyonDurum.veri.length === 0 && <p>Kayıtlı rezervasyon yok.</p>}
+          sayfaliRezervasyonlar.toplamKayit === 0 && (
+            <p>Arama/filtre kriterine uygun rezervasyon bulunamadı.</p>
+          )}
         {rezervasyonDurum.durum === "hazir" &&
-          rezervasyonDurum.veri.length > 0 && (
-            <table className="tablo">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Kitap</th>
-                  <th>Üye</th>
-                  <th>Durum</th>
-                  <th>Tarih</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rezervasyonDurum.veri.map((rez) => (
-                  <tr key={rez.id}>
-                    <td>#{rez.id}</td>
-                    <td>
-                      #{rez.kitapId}{" "}
-                      {kitapAdlari.get(rez.kitapId)
-                        ? `(${kitapAdlari.get(rez.kitapId)})`
-                        : ""}
-                    </td>
-                    <td>
-                      #{rez.kullaniciId}{" "}
-                      {kullaniciAdlari.get(rez.kullaniciId)
-                        ? `(${kullaniciAdlari.get(rez.kullaniciId)})`
-                        : ""}
-                    </td>
-                    <td>
-                      {rez.durum === "hazir" ? (
-                        <span className="rozet rozet-hazir">
-                          hazir (üyeye bildirildi)
-                        </span>
-                      ) : (
-                        <span className="rozet">{rez.durum}</span>
-                      )}
-                    </td>
-                    <td>{rez.olusturmaZamani.slice(0, 10)}</td>
+          sayfaliRezervasyonlar.toplamKayit > 0 && (
+            <>
+              <table className="tablo">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Kitap</th>
+                    <th>Üye</th>
+                    <th>Durum</th>
+                    <th>Tarih</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {sayfaliRezervasyonlar.veriler.map((rez) => (
+                    <tr key={rez.id}>
+                      <td>#{rez.id}</td>
+                      <td>
+                        #{rez.kitapId}{" "}
+                        {kitapAdlari.get(rez.kitapId)
+                          ? `(${kitapAdlari.get(rez.kitapId)})`
+                          : ""}
+                      </td>
+                      <td>
+                        #{rez.kullaniciId}{" "}
+                        {kullaniciAdlari.get(rez.kullaniciId)
+                          ? `(${kullaniciAdlari.get(rez.kullaniciId)})`
+                          : ""}
+                      </td>
+                      <td>
+                        {rez.durum === "hazir" ? (
+                          <span className="rozet rozet-hazir">
+                            hazir (üyeye bildirildi)
+                          </span>
+                        ) : (
+                          <span className="rozet">{rez.durum}</span>
+                        )}
+                      </td>
+                      <td>{rez.olusturmaZamani.slice(0, 10)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <TabloSayfalama
+                sayfa={sayfaliRezervasyonlar.sayfa}
+                toplamSayfa={sayfaliRezervasyonlar.toplamSayfa}
+                toplamKayit={sayfaliRezervasyonlar.toplamKayit}
+                onSayfaDegistir={setRezSayfa}
+              />
+            </>
           )}
       </section>
 
+      {/* 4. Kayıtlı Kullanıcılar */}
       <section className="kart tablo-kapsayici bolum">
-        <h2>Kayıtlı Kullanıcılar</h2>
+        <div className="bolum-ust">
+          <h2>Kayıtlı Kullanıcılar</h2>
+          <div className="bolum-filtreler">
+            <input
+              type="search"
+              placeholder="ID, kullanıcı adı, e-posta ara..."
+              value={kullaniciArama}
+              onChange={(e) => {
+                setKullaniciArama(e.target.value);
+                setKullaniciSayfa(1);
+              }}
+            />
+            <select
+              value={kullaniciRolFiltre}
+              aria-label="Kullanıcı rol filtresi"
+              onChange={(e) => {
+                setKullaniciRolFiltre(e.target.value as "tumu" | Rol);
+                setKullaniciSayfa(1);
+              }}
+            >
+              <option value="tumu">Tüm Roller</option>
+              <option value="uye">Üye</option>
+              <option value="kutuphaneci">Kütüphaneci</option>
+            </select>
+          </div>
+        </div>
+
         {kullaniciDurum.durum === "yukleniyor" && <p>Yükleniyor...</p>}
         {kullaniciDurum.durum === "hata" && (
           <p className="durum hata">{kullaniciDurum.mesaj}</p>
         )}
-        {kullaniciDurum.durum === "hazir" && kullaniciDurum.veri.length > 0 && (
-          <table className="tablo">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Kullanıcı Adı</th>
-                <th>E-posta</th>
-                <th>Rol</th>
-              </tr>
-            </thead>
-            <tbody>
-              {kullaniciDurum.veri.map((u) => (
-                <tr key={u.id}>
-                  <td>#{u.id}</td>
-                  <td>{u.kullaniciAdi}</td>
-                  <td>{u.eposta}</td>
-                  <td>{u.rol}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        {kullaniciDurum.durum === "hazir" &&
+          sayfaliKullanicilar.toplamKayit === 0 && (
+            <p>Arama/filtre kriterine uygun kullanıcı bulunamadı.</p>
+          )}
+        {kullaniciDurum.durum === "hazir" &&
+          sayfaliKullanicilar.toplamKayit > 0 && (
+            <>
+              <table className="tablo">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Kullanıcı Adı</th>
+                    <th>E-posta</th>
+                    <th>Rol</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sayfaliKullanicilar.veriler.map((u) => (
+                    <tr key={u.id}>
+                      <td>#{u.id}</td>
+                      <td>{u.kullaniciAdi}</td>
+                      <td>{u.eposta}</td>
+                      <td>
+                        <span className="rozet">{u.rol}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <TabloSayfalama
+                sayfa={sayfaliKullanicilar.sayfa}
+                toplamSayfa={sayfaliKullanicilar.toplamSayfa}
+                toplamKayit={sayfaliKullanicilar.toplamKayit}
+                onSayfaDegistir={setKullaniciSayfa}
+              />
+            </>
+          )}
       </section>
     </main>
   );

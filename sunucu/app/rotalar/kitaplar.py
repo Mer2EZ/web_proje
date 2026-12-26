@@ -30,6 +30,14 @@ def kitap_liste(
     )
 
 
+@router.get("/kategoriler", response_model=list[str])
+def kategori_liste(
+    servis: KutuphaneServisi = Depends(get_servis),
+) -> list[str]:
+    """Katalogda fiilen kayıtlı olan tekil kategorileri döner."""
+    return servis.kategori_listele()
+
+
 @router.get("/{kitap_id}", response_model=Kitap)
 def kitap_detay(
     kitap_id: int, servis: KutuphaneServisi = Depends(get_servis)

@@ -67,13 +67,15 @@ def test_kitap_olustur_listele_ve_nusha_sayaclari(client, kutuphaneci_token, uye
 
 
 def test_kitap_kategori_filtre(client, kutuphaneci_token):
-    _kitap_olustur(
+    assert client.get("/kitaplar/kategoriler").json() == []
+
+    roman = _kitap_olustur(
         client,
         kutuphaneci_token,
         baslik="Suç ve Ceza",
         kategori="Roman",
         isbn="9780000000001",
-    )
+    ).json()
     _kitap_olustur(
         client,
         kutuphaneci_token,
@@ -81,12 +83,31 @@ def test_kitap_kategori_filtre(client, kutuphaneci_token):
         kategori="Tarih",
         isbn="9780000000002",
     )
+    _kitap_olustur(
+        client,
+        kutuphaneci_token,
+        baslik="İnce Memed",
+        kategori="Roman",
+        isbn="9780000000003",
+    )
+
+    kategoriler = client.get("/kitaplar/kategoriler")
+    assert kategoriler.status_code == 200
+    assert kategoriler.json() == ["Roman", "Tarih"]
 
     cevap = client.get("/kitaplar", params={"kategori": "Tarih"})
     assert cevap.status_code == 200
     sonuc = cevap.json()
     assert len(sonuc) == 1
     assert sonuc[0]["kategori"] == "Tarih"
+
+    # Bir kategorideki tüm kitaplar silinirse o kategori listeden düşer
+    tarih_id = sonuc[0]["id"]
+    client.delete(
+        f"/kitaplar/{tarih_id}", headers=_yetkili_baslik(kutuphaneci_token)
+    )
+    assert client.get("/kitaplar/kategoriler").json() == ["Roman"]
+    assert roman["kategori"] == "Roman"
 
 
 def test_kitap_arama_q_parametresi(client, kutuphaneci_token):

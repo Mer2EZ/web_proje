@@ -7,6 +7,8 @@ import { useKitapSocket } from "../hooks/useKitapSocket";
 import { useYukle } from "../hooks/useYukle";
 import type { Kitap, Nusha, NushaDurumu } from "../types";
 
+const NUSHA_SAYFA_BOYUTU = 5;
+
 function durumEtiketi(durum: NushaDurumu): string {
   if (durum === "rafta") return "Rafta";
   if (durum === "oduncte") return "Ödünçte";
@@ -25,9 +27,16 @@ export function KitapDetaySayfasi() {
     metin: string;
   } | null>(null);
 
+  const [nushaArama, setNushaArama] = useState("");
+  const [nushaDurumFiltre, setNushaDurumFiltre] = useState<
+    "tumu" | NushaDurumu
+  >("tumu");
+  const [nushaSayfa, setNushaSayfa] = useState(1);
+
   const kitapDurum = useYukle<Kitap>(
     (signal) => {
-      if (!gecerliId) return Promise.reject(new Error("Geçersiz kitap numarası."));
+      if (!gecerliId)
+        return Promise.reject(new Error("Geçersiz kitap numarası."));
       return kitapGetir(gecerliId, signal);
     },
     [gecerliId, yenileSayac],
@@ -45,6 +54,30 @@ export function KitapDetaySayfasi() {
     setYenileSayac((s) => s + 1);
   });
 
+  const filtrelenmisNushalar =
+    nushaDurum.durum === "hazir"
+      ? nushaDurum.veri.filter((n) => {
+          if (nushaDurumFiltre !== "tumu" && n.durum !== nushaDurumFiltre) {
+            return false;
+          }
+          const aranan = nushaArama.trim().toLocaleLowerCase("tr");
+          if (!aranan) return true;
+          return (
+            String(n.id).includes(aranan) ||
+            n.barkod.toLocaleLowerCase("tr").includes(aranan)
+          );
+        })
+      : [];
+
+  const toplamKayit = filtrelenmisNushalar.length;
+  const toplamSayfa = Math.max(1, Math.ceil(toplamKayit / NUSHA_SAYFA_BOYUTU));
+  const gecerliSayfa = Math.min(Math.max(1, nushaSayfa), toplamSayfa);
+  const baslangic = (gecerliSayfa - 1) * NUSHA_SAYFA_BOYUTU;
+  const gorunenNushalar = filtrelenmisNushalar.slice(
+    baslangic,
+    baslangic + NUSHA_SAYFA_BOYUTU,
+  );
+
   async function rezerveEt() {
     if (!kullanici || !gecerliId) return;
     setBildirim(null);
@@ -52,12 +85,14 @@ export function KitapDetaySayfasi() {
       await rezervasyonOlustur(kullanici.token, gecerliId);
       setBildirim({
         tip: "basari",
-        metin: "Rezervasyon kaydınız oluşturuldu. Kitap iade edildiğinde bildirim alacaksınız.",
+        metin:
+          "Rezervasyon kaydınız oluşturuldu. Kitap iade edildiğinde bildirim alacaksınız.",
       });
     } catch (err) {
       setBildirim({
         tip: "hata",
-        metin: err instanceof Error ? err.message : "Rezervasyon oluşturulamadı.",
+        metin:
+          err instanceof Error ? err.message : "Rezervasyon oluşturulamadı.",
       });
     }
   }
@@ -74,7 +109,9 @@ export function KitapDetaySayfasi() {
         <p className={`durum ${bildirim.tip}`}>{bildirim.metin}</p>
       )}
 
-      {kitapDurum.durum === "yukleniyor" && <p className="durum">Yükleniyor...</p>}
+      {kitapDurum.durum === "yukleniyor" && (
+        <p className="durum">Yükleniyor...</p>
+      )}
       {kitapDurum.durum === "hata" && (
         <p className="durum hata">{kitapDurum.mesaj}</p>
       )}
@@ -139,7 +176,36 @@ export function KitapDetaySayfasi() {
           </section>
 
           <section className="kart tablo-kapsayici bolum">
-            <h2>Nüsha Durumları</h2>
+            <div className="bolum-ust">
+              <h2>Nüsha Durumları</h2>
+              <div className="bolum-filtreler">
+                <input
+                  type="search"
+                  placeholder="Barkod veya nüsha ID ara..."
+                  value={nushaArama}
+                  onChange={(e) => {
+                    setNushaArama(e.target.value);
+                    setNushaSayfa(1);
+                  }}
+                />
+                <select
+                  value={nushaDurumFiltre}
+                  aria-label="Nüsha durum filtresi"
+                  onChange={(e) => {
+                    setNushaDurumFiltre(
+                      e.target.value as "tumu" | NushaDurumu,
+                    );
+                    setNushaSayfa(1);
+                  }}
+                >
+                  <option value="tumu">Tüm Durumlar</option>
+                  <option value="rafta">Rafta</option>
+                  <option value="oduncte">Ödünçte</option>
+                  <option value="kayip">Kayıp</option>
+                </select>
+              </div>
+            </div>
+
             {nushaDurum.durum === "yukleniyor" && <p>Nüshalar yükleniyor...</p>}
             {nushaDurum.durum === "hata" && (
               <p className="durum hata">{nushaDurum.mesaj}</p>
@@ -147,29 +213,61 @@ export function KitapDetaySayfasi() {
             {nushaDurum.durum === "hazir" && nushaDurum.veri.length === 0 && (
               <p>Bu kitaba ait kayıtlı nüsha bulunmuyor.</p>
             )}
-            {nushaDurum.durum === "hazir" && nushaDurum.veri.length > 0 && (
-              <table className="tablo">
-                <thead>
-                  <tr>
-                    <th>Nüsha ID</th>
-                    <th>Barkod</th>
-                    <th>Durum</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {nushaDurum.veri.map((nusha) => (
-                    <tr key={nusha.id}>
-                      <td>#{nusha.id}</td>
-                      <td>{nusha.barkod}</td>
-                      <td>
-                        <span className={`rozet rozet-${nusha.durum}`}>
-                          {durumEtiketi(nusha.durum)}
-                        </span>
-                      </td>
+            {nushaDurum.durum === "hazir" &&
+              nushaDurum.veri.length > 0 &&
+              toplamKayit === 0 && (
+                <p>Arama/filtre kriterine uygun nüsha bulunamadı.</p>
+              )}
+            {nushaDurum.durum === "hazir" && toplamKayit > 0 && (
+              <>
+                <table className="tablo">
+                  <thead>
+                    <tr>
+                      <th>Nüsha ID</th>
+                      <th>Barkod</th>
+                      <th>Durum</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {gorunenNushalar.map((nusha) => (
+                      <tr key={nusha.id}>
+                        <td>#{nusha.id}</td>
+                        <td>{nusha.barkod}</td>
+                        <td>
+                          <span className={`rozet rozet-${nusha.durum}`}>
+                            {durumEtiketi(nusha.durum)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="tablo-sayfalama">
+                  <span className="sayfalama-bilgi">
+                    Toplam {toplamKayit} kayıt · Sayfa {gecerliSayfa} /{" "}
+                    {toplamSayfa}
+                  </span>
+                  <div className="satir-eylemler">
+                    <button
+                      type="button"
+                      className="ikincil-btn"
+                      disabled={gecerliSayfa <= 1}
+                      onClick={() => setNushaSayfa(gecerliSayfa - 1)}
+                    >
+                      Önceki
+                    </button>
+                    <button
+                      type="button"
+                      className="ikincil-btn"
+                      disabled={gecerliSayfa >= toplamSayfa}
+                      onClick={() => setNushaSayfa(gecerliSayfa + 1)}
+                    >
+                      Sonraki
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </section>
         </>

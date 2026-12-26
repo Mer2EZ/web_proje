@@ -39,3 +39,7 @@ export function kitapGetir(
 ): Promise<Kitap> {
   return apiIstek<Kitap>(`/kitaplar/${kitapId}`, { signal });
 }
+
+export function kategorileriGetir(signal?: AbortSignal): Promise<string[]> {
+  return apiIstek<string[]>("/kitaplar/kategoriler", { signal });
+}
